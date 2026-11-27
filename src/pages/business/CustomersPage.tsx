@@ -311,12 +311,14 @@ export function CustomersPage() {
           </div>
 
           <Card className="hidden overflow-x-auto p-0 shadow-sm sm:block">
-            <Table className="min-w-[800px]">
+            <Table className="min-w-[1000px]">
               <TableHeader className="bg-muted">
                 <TableRow>
                   <SortHeader label="שם מלא" field="full_name" current={sortField} dir={sortDir} onClick={toggleSort} />
                   <SortHeader label="סטטוס" field="status" current={sortField} dir={sortDir} onClick={toggleSort} />
                   <TableHead>טלפון</TableHead>
+                  <TableHead>TradingView</TableHead>
+                  <TableHead>Discord</TableHead>
                   <SortHeader label="מסלול" field="plan" current={sortField} dir={sortDir} onClick={toggleSort} />
                   <SortHeader label="תקופה" field="period" current={sortField} dir={sortDir} onClick={toggleSort} />
                   <SortHeader
@@ -363,6 +365,12 @@ export function CustomersPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground" dir="ltr">
                         {c.phone}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <bdi>{c.tv_username?.trim() || '—'}</bdi>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <bdi>{c.discord_username?.trim() || '—'}</bdi>
                       </TableCell>
                       <TableCell className={`font-medium ${planColorClass(c.plan)}`}>{c.plan}</TableCell>
                       <TableCell className="text-muted-foreground">{c.period}</TableCell>
@@ -442,6 +450,12 @@ function CustomerCard({
         </CardField>
         <CardField label="מסלול">
           <span className={planColorClass(c.plan)}>{c.plan}</span>
+        </CardField>
+        <CardField label="TradingView">
+          <bdi className="break-all">{c.tv_username?.trim() || '—'}</bdi>
+        </CardField>
+        <CardField label="Discord">
+          <bdi className="break-all">{c.discord_username?.trim() || '—'}</bdi>
         </CardField>
         <CardField label="תקופה">{c.period}</CardField>
         <CardField label="מנטור">{c.mentor}</CardField>
