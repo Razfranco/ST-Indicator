@@ -4,6 +4,8 @@ import { useCustomers } from '../../lib/useCustomers'
 import { useCustomerBillings } from '../../lib/useCustomerBillings'
 import { useExpenses } from '../../lib/useExpenses'
 import { useFixedExpenses } from '../../lib/useFixedExpenses'
+import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
+import { addWebsiteIncome, websiteReceipts } from '../../lib/websiteCashflow'
 import { computeYearCashflow, countFixedExpenseOccurrences, monthKeyOf } from '../../lib/businessStats'
 import { formatILS } from '../../lib/format'
 import { StatTile } from '../../components/StatTile'
@@ -14,12 +16,14 @@ import { Alert, AlertDescription } from '../../components/ui/alert'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 
 const now = new Date()
+const paymentDate = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', dateStyle: 'short' })
 
 export function CashflowPage() {
   const { customers } = useCustomers()
   const { billings, loading: loadingBillings, error: billingsError } = useCustomerBillings()
   const { expenses, loading: loadingExpenses, error: expensesError } = useExpenses()
   const { fixedExpenses, loading: loadingFixed, error: fixedError } = useFixedExpenses()
+  const { orders, loading: loadingWebsite, error: websiteError, refresh: refreshWebsite } = useWebsitePurchases()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [year, setYear] = useState(() => Number(searchParams.get('year')) || now.getFullYear())
@@ -28,7 +32,7 @@ export function CashflowPage() {
     return m >= 1 && m <= 12 ? m - 1 : now.getMonth()
   })
 
-  const loading = loadingBillings || loadingExpenses || loadingFixed
+  const loading = loadingBillings || loadingExpenses || loadingFixed || loadingWebsite
   const error = billingsError ?? expensesError ?? fixedError
 
   useEffect(() => {
@@ -45,9 +49,10 @@ export function CashflowPage() {
     return map
   }, [customers])
 
+  const receipts = useMemo(() => websiteReceipts(orders), [orders])
   const months = useMemo(
-    () => computeYearCashflow(billings, expenses, fixedExpenses, year),
-    [billings, expenses, fixedExpenses, year],
+    () => addWebsiteIncome(computeYearCashflow(billings, expenses, fixedExpenses, year), receipts),
+    [billings, expenses, fixedExpenses, year, receipts],
   )
   const selected = months[selectedMonth]
 
@@ -61,6 +66,7 @@ export function CashflowPage() {
     () => billings.filter((b) => monthKeyOf(b.billing_month) === selectedMonthKey),
     [billings, selectedMonthKey],
   )
+  const selectedReceipts = receipts.filter((receipt) => receipt.month === selectedMonthKey)
   const selectedExpenses = useMemo(
     () => expenses.filter((e) => monthKeyOf(e.expense_month) === selectedMonthKey),
     [expenses, selectedMonthKey],
@@ -93,6 +99,14 @@ export function CashflowPage() {
   return (
     <div className="flex flex-col gap-5">
       <h2 className="font-heading text-xl font-semibold">תזרים מזומנים</h2>
+      {websiteError && (
+        <Alert variant="destructive">
+          <AlertDescription className="text-destructive">
+            {orders.length ? 'רכישות האתר מוצגות לפי העדכון האחרון.' : 'רכישות האתר אינן זמינות כרגע ואינן כלולות בסכומים.'}
+            <Button variant="outline" size="sm" onClick={() => void refreshWebsite()}>ניסיון נוסף</Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label={`הכנסות — ${selected.label} ${year}`} value={formatILS(selected.income)} tone="positive" />
@@ -224,15 +238,56 @@ export function CashflowPage() {
                 <TableRow>
                   <TableCell className="text-foreground">סה״כ</TableCell>
                   <TableCell className="text-primary" dir="ltr">
-                    {formatILS(selected.income)}
+                    {formatILS(selected.income - selected.websiteIncome)}
                   </TableCell>
                   <TableCell className="text-muted-foreground" dir="ltr">
                     {formatILS(-selected.planCost)}
                   </TableCell>
                   <TableCell className="text-foreground" dir="ltr">
-                    {formatILS(selected.income - selected.planCost)}
+                    {formatILS(selected.income - selected.websiteIncome - selected.planCost)}
                   </TableCell>
                   <TableCell></TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
+        )}
+
+        <h4 className="mb-2 text-xs font-semibold text-muted-foreground">רכישות מהאתר</h4>
+        <p className="mb-2 text-xs text-muted-foreground">
+          הסכום המלא מוצג בחודש אישור התשלום, גם בעסקאות בתשלומים.
+        </p>
+        {selectedReceipts.length === 0 ? (
+          <p className="py-3 text-center text-sm text-muted-foreground">
+            {websiteError ? 'לא ניתן לאמת את רכישות האתר בחודש זה.' : 'אין רכישות אתר מאומתות בחודש זה.'}
+          </p>
+        ) : (
+          <div className="mb-4 overflow-x-auto rounded-lg border border-border">
+            <Table className="min-w-[520px]">
+              <TableHeader className="bg-muted">
+                <TableRow>
+                  <TableHead>מועד תשלום</TableHead>
+                  <TableHead>הזמנה</TableHead>
+                  <TableHead>לקוח</TableHead>
+                  <TableHead>מוצר</TableHead>
+                  <TableHead>סכום עסקה</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {selectedReceipts.map(({ order, paidAt }) => (
+                  <TableRow key={order.id}>
+                    <TableCell>{paymentDate.format(paidAt)}</TableCell>
+                    <TableCell dir="ltr">#{order.order_number}</TableCell>
+                    <TableCell>{order.full_name}</TableCell>
+                    <TableCell>{order.product_name}</TableCell>
+                    <TableCell dir="ltr">{formatILS(order.amount)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={4}>סה״כ רכישות מהאתר</TableCell>
+                  <TableCell className="text-primary" dir="ltr">{formatILS(selected.websiteIncome)}</TableCell>
                 </TableRow>
               </TableFooter>
             </Table>
