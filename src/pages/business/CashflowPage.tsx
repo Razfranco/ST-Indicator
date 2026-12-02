@@ -109,7 +109,7 @@ export function CashflowPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label={`הכנסות — ${selected.label} ${year}`} value={formatILS(selected.income)} tone="positive" />
+        <StatTile label={`הכנסות — ${selected.label} ${year}`} value={formatILS(selected.income, 2)} tone="positive" />
         <StatTile
           label={`עלויות מסלול — ${selected.label} ${year}`}
           value={formatILS(-selected.planCost)}
@@ -122,7 +122,7 @@ export function CashflowPage() {
         />
         <StatTile
           label={`תזרים נטו — ${selected.label} ${year}`}
-          value={formatILS(selected.net)}
+          value={formatILS(selected.net, 2)}
           tone={selected.net > 0 ? 'positive' : selected.net < 0 ? 'negative' : 'neutral'}
         />
       </div>
@@ -171,7 +171,7 @@ export function CashflowPage() {
                   }`}
                   dir="ltr"
                 >
-                  {m.hasData ? formatILS(m.net) : '—'}
+                  {m.hasData ? formatILS(m.net, 2) : '—'}
                 </span>
               </button>
             )
@@ -255,7 +255,7 @@ export function CashflowPage() {
 
         <h4 className="mb-2 text-xs font-semibold text-muted-foreground">רכישות מהאתר</h4>
         <p className="mb-2 text-xs text-muted-foreground">
-          הסכום המלא מוצג בחודש אישור התשלום, גם בעסקאות בתשלומים.
+          הסכום ללא מע״מ נכלל בתזרים בחודש אישור התשלום, גם בעסקאות בתשלומים.
         </p>
         {selectedReceipts.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">
@@ -263,31 +263,37 @@ export function CashflowPage() {
           </p>
         ) : (
           <div className="mb-4 overflow-x-auto rounded-lg border border-border">
-            <Table className="min-w-[520px]">
+            <Table className="min-w-[760px]">
               <TableHeader className="bg-muted">
                 <TableRow>
                   <TableHead>מועד תשלום</TableHead>
                   <TableHead>הזמנה</TableHead>
                   <TableHead>לקוח</TableHead>
                   <TableHead>מוצר</TableHead>
-                  <TableHead>סכום עסקה</TableHead>
+                  <TableHead>סכום כולל מע״מ</TableHead>
+                  <TableHead>ניכוי מע״מ (18%)</TableHead>
+                  <TableHead>לתזרים ללא מע״מ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {selectedReceipts.map(({ order, paidAt }) => (
+                {selectedReceipts.map(({ order, paidAt, grossCents, vatCents, netCents }) => (
                   <TableRow key={order.id}>
                     <TableCell>{paymentDate.format(paidAt)}</TableCell>
                     <TableCell dir="ltr">#{order.order_number}</TableCell>
                     <TableCell>{order.full_name}</TableCell>
                     <TableCell>{order.product_name}</TableCell>
-                    <TableCell dir="ltr">{formatILS(order.amount)}</TableCell>
+                    <TableCell dir="ltr">{formatILS(grossCents / 100, 2)}</TableCell>
+                    <TableCell dir="ltr">{formatILS(-vatCents / 100, 2)}</TableCell>
+                    <TableCell dir="ltr">{formatILS(netCents / 100, 2)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
               <TableFooter>
                 <TableRow>
                   <TableCell colSpan={4}>סה״כ רכישות מהאתר</TableCell>
-                  <TableCell className="text-primary" dir="ltr">{formatILS(selected.websiteIncome)}</TableCell>
+                  <TableCell dir="ltr">{formatILS(selected.websiteGross, 2)}</TableCell>
+                  <TableCell dir="ltr">{formatILS(-selected.websiteVat, 2)}</TableCell>
+                  <TableCell className="text-primary" dir="ltr">{formatILS(selected.websiteIncome, 2)}</TableCell>
                 </TableRow>
               </TableFooter>
             </Table>

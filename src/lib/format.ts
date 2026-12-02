@@ -5,10 +5,10 @@ export function formatCurrency(value: number | null): string {
 }
 
 /** לשימוש בפלטפורמת הניהול העסקי בלבד (שקלים) — formatCurrency נשאר לדולרים של מסחר */
-export function formatILS(value: number | null): string {
+export function formatILS(value: number | null, maximumFractionDigits = 0): string {
   if (value == null) return '—'
   const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toLocaleString('en-US', { maximumFractionDigits: 0 })} ₪`
+  return `${sign}${value.toLocaleString('en-US', { maximumFractionDigits })} ₪`
 }
 
 export function formatPercent(value: number | null): string {
