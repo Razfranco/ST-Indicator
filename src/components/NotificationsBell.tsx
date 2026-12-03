@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useWebsitePurchases } from '../lib/useWebsitePurchases'
 import { useNavigate } from 'react-router-dom'
 import { Bell } from 'lucide-react'
@@ -23,6 +23,8 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
 import type { Lead } from '../types/business.types'
+import { websiteReceipts } from '../lib/websiteCashflow'
+import { formatILS } from '../lib/format'
 
 function expiringSoonReason(customer: Customer): string {
   const days = daysUntil(customer.subscription_end_date)
@@ -50,24 +52,43 @@ function trialReason(lead: Lead): string {
  */
 const reasonClass = (overdue: boolean) => (overdue ? 'text-destructive!' : 'text-muted-foreground')
 
-/**
- * חלונית התראות למודול העסקי, בארבע קבוצות שלא מתערבבות: לקוחות שהמנוי שלהם
- * כבר פג וטרם סומנו "גישה הוסרה"; לקוחות פעילים שהמנוי שלהם יסתיים בתוך שבוע
- * (עדיין לא פג — אזהרה מוקדמת); לידים "רלוונטי" עם פולו-אפ קבוע שקרוב (בתוך
- * שבוע) או שכבר עבר — ליד בלי פולו-אפ קבוע כלל לא מקבל התראה; ולידים
- * ב"תקופת ניסיון" שהתקופה שלהם מסתיימת (משבוע לפני התום ואילך, כולל אחרי
- * שכבר פגה) — נבדק אך ורק לפי תוקף התקופה, לא לפי פולו-אפ. תיאור באדום =
- * מועד שכבר עבר; תיאור רגיל = מועד קרוב שעוד לא הגיע. הרזולוציה קורית אך ורק
- * דרך הכניסה ללקוח/ליד עצמו — אין כאן כפתור "סגור התראה" מהחלונית, כדי שלא
- * תהיה אפשרות "לפטור" התראה בלי לטפל.
- */
+function loadReadPurchases(storageKey: string): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 export function NotificationsBell() {
   const { profile } = useAuth()
+  if (!profile?.business_access) return null
+  return <BusinessNotificationsBell key={profile.id} userId={profile.id} />
+}
+
+function BusinessNotificationsBell({ userId }: { userId: string }) {
   const navigate = useNavigate()
   const { customers } = useCustomers()
   const { leads } = useLeads()
   const {trials,orders}=useWebsitePurchases()
   const websiteAttention=trials.filter(t=>t.redeemed_at && (!t.access_granted_at || !t.notified_at || (!t.access_removed_at && new Date(t.expires_at!).getTime()<=Date.now()+7*86400000)))
+  const storageKey = `business:read-website-purchases:${userId}`
+  const [readPurchases, setReadPurchases] = useState(() => loadReadPurchases(storageKey))
+  const unreadPurchases = useMemo(() => {
+    const read = new Set(readPurchases)
+    return websiteReceipts(orders).filter(({ order }) => !read.has(order.id))
+  }, [orders, readPurchases])
+
+  function markPurchasesRead(ids: string[]) {
+    const next = [...new Set([...loadReadPurchases(storageKey), ...readPurchases, ...ids])]
+    setReadPurchases(next)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+    } catch {
+      // Keep the current session usable when browser storage is unavailable.
+    }
+  }
 
   const expiredCustomers = useMemo(() => customers.filter(needsAccessRemoval), [customers])
   const expiringSoonCustomers = useMemo(() => customers.filter(customerExpiringSoon), [customers])
@@ -83,11 +104,32 @@ export function NotificationsBell() {
     () => leads.filter((l) => leadAttentionReason(l) === 'trial_ending'),
     [leads],
   )
-  const count = expiredCustomers.length + expiringSoonCustomers.length + followUpLeads.length + trialLeads.length + websiteAttention.length
-
-  if (!profile?.business_access) return null
+  const count = expiredCustomers.length + expiringSoonCustomers.length + followUpLeads.length + trialLeads.length + websiteAttention.length + unreadPurchases.length
 
   const sections = [
+    unreadPurchases.length > 0 && (
+      <DropdownMenuGroup key="website-purchases">
+        <DropdownMenuLabel>רכישות חדשות מהאתר</DropdownMenuLabel>
+        {unreadPurchases.length > 1 && (
+          <DropdownMenuItem onClick={() => markPurchasesRead(unreadPurchases.map(({ order }) => order.id))}>
+            סימון כל התראות הרכישה כנקראו
+          </DropdownMenuItem>
+        )}
+        {unreadPurchases.map(({ order }) => (
+          <DropdownMenuItem
+            key={order.id}
+            onClick={() => {
+              markPurchasesRead([order.id])
+              navigate(`/business/orders/${order.id}`)
+            }}
+            className="flex-col items-start gap-0.5 py-2"
+          >
+            <span className="font-medium">{order.full_name} · הזמנה #{order.order_number}</span>
+            <span className="text-xs text-muted-foreground">{order.product_name} · <bdi>{formatILS(order.amount, 2)}</bdi></span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    ),
     websiteAttention.length>0 && <DropdownMenuGroup key="website-trials"><DropdownMenuLabel>מימושי ניסיון באתר</DropdownMenuLabel>{websiteAttention.map(t=><DropdownMenuItem key={t.id} onClick={()=>navigate('/business/trials')}><span>{orders.find(o=>o.id===t.order_id)?.full_name} · {!t.access_granted_at?'נדרש לצרף לאינדיקטור':'ניסיון מסתיים / דורש טיפול'}</span></DropdownMenuItem>)}</DropdownMenuGroup>,
     expiredCustomers.length > 0 && (
       <DropdownMenuGroup key="customers">

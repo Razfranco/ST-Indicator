@@ -177,6 +177,7 @@ function App() {
           <Route path="/business/customers/:id/edit" element={businessPage(<CustomerFormPage />)} />
           <Route path="/business/courses" element={businessPage(<WebsiteCoursesPage/>)} />
           <Route path="/business/courses/:id" element={businessPage(<WebsiteCoursesPage/>)} />
+          <Route path="/business/orders/:id" element={businessPage(<WebsiteCoursesPage orderDetails/>)} />
           <Route path="/business/trial-coupons" element={businessPage(<WebsiteCoursesPage coupons/>)} />
           <Route path="/business/trials" element={businessPage(<TrialsPage/>)} />
           <Route path="/business/leads" element={businessPage(<LeadsPage />)} />

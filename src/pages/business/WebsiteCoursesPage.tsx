@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
-export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
+export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { coupons?: boolean; orderDetails?: boolean }) {
   const { orders, trials, error, loading, asOf, refresh } =
       useWebsitePurchases(),
     [search, setSearch] = useState('')
@@ -13,8 +13,8 @@ export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
   const people = [
     ...new Set(purchases.map((o) => o.email.trim().toLowerCase())),
   ]
-  const selected = purchases.find((o) => o.id === id)
-  const display = selected
+  const selected = (orderDetails ? orders : purchases).find((o) => o.id === id)
+  const display = orderDetails ? (selected ? [selected] : []) : selected
     ? purchases.filter(
         (o) =>
           o.email.trim().toLowerCase() === selected.email.trim().toLowerCase(),
@@ -30,17 +30,17 @@ export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">
-        {selected
+        {orderDetails ? 'פרטי רכישה מהאתר' : selected
           ? 'פרופיל רוכש קורס: ' + selected.full_name
           : coupons
             ? 'קופוני ניסיון אינדיקטור'
             : 'מנויי קורס'}{' '}
-        {!selected && `(${people.length})`}
+        {!orderDetails && !selected && `(${people.length})`}
       </h2>
-      <p className="text-sm text-muted-foreground">
+      {!orderDetails && <p className="text-sm text-muted-foreground">
         רכישות שאומתו באתר מסונכרנות אוטומטית. הקופון אישי וחד־פעמי; 30 ימי
         הניסיון מתחילים במימוש.
-      </p>
+      </p>}
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -48,13 +48,13 @@ export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
       )}
       {loading && <p>טוען…</p>}
       <div className="flex flex-wrap gap-3">
-        <input
+        {!orderDetails && <input
           aria-label="חיפוש רוכש או קופון"
           placeholder="חיפוש לפי שם, מייל, נייד או קופון"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="min-h-11 flex-1 rounded-md border border-border p-2"
-        />
+        />}
         <Button variant="outline" onClick={() => void refresh()}>
           רענון
         </Button>
@@ -64,7 +64,9 @@ export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
           עודכן: {new Date(asOf).toLocaleString('he-IL')}
         </p>
       )}
-      {selected && (
+      {orderDetails ? (
+        <Link to="/business/cashflow" className="underline">לתזרים</Link>
+      ) : selected && (
         <Link to="/business/courses" className="underline">
           חזרה למנויי הקורס
         </Link>
@@ -75,9 +77,9 @@ export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
           return (
             <Card key={o.id} className="p-5 space-y-3">
               <h3 className="font-semibold">
-                <Link to={'/business/courses/' + o.id} className="underline">
+                {orderDetails ? o.full_name : <Link to={'/business/courses/' + o.id} className="underline">
                   {o.full_name}
-                </Link>
+                </Link>}
               </h3>
               <p dir="ltr">
                 {o.email} · {o.phone}
@@ -131,14 +133,14 @@ export function WebsiteCoursesPage({ coupons = false }: { coupons?: boolean }) {
                     קישור למימוש הניסיון
                   </a>
                 </>
-              ) : (
+              ) : !orderDetails || o.course ? (
                 <p>לרכישה זו אין קופון ניסיון.</p>
-              )}
+              ) : null}
             </Card>
           )
         })}
       </div>
-      {!loading && !error && display.length === 0 && <p>אין רכישות להצגה.</p>}
+      {!loading && !error && display.length === 0 && <p>{orderDetails ? 'הרכישה לא נמצאה.' : 'אין רכישות להצגה.'}</p>}
     </div>
   )
 }
