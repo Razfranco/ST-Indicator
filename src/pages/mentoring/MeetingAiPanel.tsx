@@ -1,3 +1,4 @@
+import { usingPlatformServer } from "../../lib/mentoringAi";
 import { prepareRecording, validateLocalRecording, type PreparedRecording } from "../../lib/recordingCompression";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -126,7 +127,16 @@ export function MeetingAiPanel({
   }, [selected?.id, selected?.reviewed_text, selectedSummaryText]);
   useEffect(() => {
     if (!backgroundReady || !runs.some(r => r.queue_state === 'waiting' || r.queue_state === 'running')) return;
-    const timer = window.setInterval(() => { void load().catch(() => undefined); }, 8000);
+    let lastKick = 0;
+    const timer = window.setInterval(() => {
+      void load().catch(() => undefined);
+      // עיבוד שממתין בתור יותר מ-45 שניות — מעירים את העובד בשרת הפלטפורמה (חלופה ל-Cron)
+      const stuck = runs.some(r => r.queue_state === 'waiting' && r.queued_at && Date.now() - new Date(r.queued_at).getTime() > 45_000);
+      if (stuck && Date.now() - lastKick > 45_000) {
+        lastKick = Date.now();
+        void usingPlatformServer().then(on => on && mentoringRequest({ action: 'kick' })).catch(() => undefined);
+      }
+    }, 8000);
     return () => window.clearInterval(timer);
   }, [backgroundReady, runs, load]);
   async function enqueueRun(id: string) {

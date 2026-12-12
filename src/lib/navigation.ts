@@ -38,7 +38,7 @@ export function workspaceNav(a: NavAccess): NavGroup[] {
     })
     groups.push({
       id: 'finance',
-      label: 'הכנסות והוצאות',
+      label: 'ניהול העסק',
       items: [
         { to: '/business/customers', label: 'מנויי אינדיקטור', icon: 'indicator' },
         { to: '/business/courses', label: 'מנויי קורס דיגיטלי', icon: 'course' },

@@ -52,7 +52,28 @@ export type AiSettings = {
     sha256: string;
   }[];
 };
-const endpoint = "https://sharktradebom.com/api/mentoring-ai";
+/** השרת החדש בפלטפורמה; השרת של האתר נשאר גיבוי עד שהשרת החדש מוגדר (מפתחות ב-Vercel) */
+const platformEndpoint = "/api/mentoring-ai";
+const legacyEndpoint = "https://sharktradebom.com/api/mentoring-ai";
+let endpointChoice: Promise<string> | null = null;
+
+/** בוחר שרת פעם אחת לכל טעינת אפליקציה: הפלטפורמה אם היא מוכנה, אחרת האתר */
+function resolveEndpoint(token: string): Promise<string> {
+  endpointChoice ??= fetch(platformEndpoint, { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+    .then(async (r) => (r.ok && (await r.json().catch(() => null))?.ready ? platformEndpoint : legacyEndpoint))
+    .catch(() => legacyEndpoint)
+    .then((chosen) => {
+      if (chosen === legacyEndpoint) endpointChoice = null; // ננסה שוב בטעינה הבאה
+      return chosen;
+    });
+  return endpointChoice;
+}
+
+/** האם העיבוד רץ בשרת של הפלטפורמה (שם זמין "kick" להאצה) */
+export async function usingPlatformServer(): Promise<boolean> {
+  const { data: { session } } = await supabase.auth.getSession();
+  return !!session && (await resolveEndpoint(session.access_token)) === platformEndpoint;
+}
 const messages: Record<string, string> = {
   profile_no_sources:
     "יש לשמור לפחות סיכום אחד לאחר בדיקת מנטור כדי לבנות פרופיל.",
@@ -96,6 +117,7 @@ export async function mentoringRequest<T>(body?: unknown): Promise<T> {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) throw Error(aiError("unauthorized"));
+  const endpoint = await resolveEndpoint(session.access_token);
   const r = await fetch(endpoint, {
     method: body ? "POST" : "GET",
     headers: {
@@ -194,6 +216,7 @@ export async function downloadSummaryPdf(reviewId: string) {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) throw Error(aiError("unauthorized"));
+  const endpoint = await resolveEndpoint(session.access_token);
   const r = await fetch(endpoint, {
     method: "POST",
     headers: {
