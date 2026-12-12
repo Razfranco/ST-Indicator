@@ -65,6 +65,7 @@ interface FormState {
   status: MeetingStatus
   topic: string
   notes: string
+  summary_focus: string
   consent_given: boolean
 }
 
@@ -101,6 +102,7 @@ export function MeetingFormPage() {
     status: 'scheduled',
     topic: '',
     notes: '',
+    summary_focus: '',
     consent_given: false,
   })
   const [consentSaved, setConsentSaved] = useState(false)
@@ -148,6 +150,7 @@ export function MeetingFormPage() {
           status: data.status,
           topic: data.topic ?? '',
           notes: data.notes ?? '',
+          summary_focus: data.summary_focus ?? '',
           consent_given: data.consent_given,
         })
         setLoading(false)
@@ -229,6 +232,7 @@ export function MeetingFormPage() {
       status: form.status,
       topic: form.topic || null,
       notes: form.notes || null,
+      summary_focus: form.summary_focus.trim() || null,
       consent_given: form.consent_given,
     }
 
@@ -433,6 +437,20 @@ export function MeetingFormPage() {
               rows={4}
               className={inputClass}
             />
+          </Field>
+
+          <Field label="מה חשוב שיופיע בסיכום">
+            <textarea
+              value={form.summary_focus}
+              onChange={(e) => update('summary_focus', e.target.value)}
+              rows={3}
+              maxLength={4000}
+              placeholder="למשל: האם התלמיד עומד בניהול הסיכונים, מה סוכם לגבי היעד לחודש הבא, אילו שאלות נשארו פתוחות"
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              הסיכום האוטומטי יתייחס לכל נקודה שכתובה כאן (אחרי עדכון שרת העיבוד).
+            </p>
           </Field>
 
           <Label className="flex items-center gap-2 text-sm font-normal text-foreground">

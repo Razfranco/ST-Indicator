@@ -12,7 +12,8 @@ begin
  perform set_config('request.jwt.claim.sub',mentor::text,true);
  execute 'set local role authenticated';
  if public.is_approved() then raise exception 'Performance access unexpectedly granted';end if;
- if not public.can_access_mentoring_meeting(own) or public.can_access_mentoring_meeting(other_meeting) then raise exception 'Meeting scope failed';end if;
+ -- 0032: a mentor sees every meeting of an actively assigned student, including one held by another mentor.
+ if not public.can_access_mentoring_meeting(own) or not public.can_access_mentoring_meeting(other_meeting) then raise exception 'Meeting scope failed';end if;
  if not public.can_manage_mentoring_student(student) then raise exception 'Assigned student access failed';end if;
  select count(*) into settings_count from mentoring_ai_settings;
  if settings_count<>1 then raise exception 'Mentor cannot read summary settings';end if;

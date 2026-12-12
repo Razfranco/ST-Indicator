@@ -14,6 +14,7 @@ import { Skeleton } from '../../components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '../../components/ui/table'
 import { toast } from '../../components/ui/toast'
 import { EmptyState } from '../../components/EmptyState'
+import { Modal } from '../../components/Modal'
 
 function todayDateInput(): string {
   const d = new Date()
@@ -35,6 +36,7 @@ export function AssignmentsPage() {
   const [validFrom, setValidFrom] = useState(todayDateInput())
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [transfer, setTransfer] = useState<{ futureMeetings: number } | null>(null)
 
   const loading = loadingStudents || loadingProfiles || loadingAssignments
   const error = loadError ?? actionError
@@ -44,9 +46,23 @@ export function AssignmentsPage() {
     [assignments],
   )
 
+  function resetForm() {
+    setStudentId('')
+    setMentorUserId('')
+    setValidFrom(todayDateInput())
+  }
+
   async function handleAssign(e: FormEvent) {
     e.preventDefault()
     if (!studentId || !mentorUserId) return
+    const isTransfer = assignments.some(a => a.student_id === studentId && a.active && a.mentor_user_id !== mentorUserId)
+    if (isTransfer) {
+      // העברה בין מנטורים: פגישות עתידיות עם המנטור הקודם — להעביר או לבטל
+      const { count } = await supabase.from('mentorship_meetings').select('id', { count: 'exact', head: true })
+        .eq('student_id', studentId).eq('status', 'scheduled').gt('starts_at', new Date().toISOString()).neq('mentor_user_id', mentorUserId)
+      setTransfer({ futureMeetings: count ?? 0 })
+      return
+    }
     setSaving(true)
     setActionError(null)
 
@@ -78,9 +94,22 @@ export function AssignmentsPage() {
       return
     }
     toast.add({ title: 'השיוך נוצר', type: 'success' })
-    setStudentId('')
-    setMentorUserId('')
-    setValidFrom(todayDateInput())
+    resetForm()
+  }
+
+  async function runTransfer(futureMeetings: 'move' | 'cancel') {
+    setSaving(true)
+    setActionError(null)
+    const { error } = await supabase.rpc('transfer_student', { p_student: studentId, p_new_mentor: mentorUserId, p_future_meetings: futureMeetings })
+    setSaving(false)
+    setTransfer(null)
+    if (error) {
+      setActionError(error.message)
+      toast.add({ title: 'ההעברה נכשלה', description: error.message.includes('function') ? 'יש להריץ את מיגרציה 0032 ב-Supabase.' : error.message, type: 'error' })
+      return
+    }
+    toast.add({ title: 'התלמיד הועבר. המנטור החדש רואה את כל היסטוריית הליווי.', type: 'success' })
+    resetForm()
   }
 
   return (
@@ -95,7 +124,7 @@ export function AssignmentsPage() {
 
       <Section title="שיוך חדש">
         <p className="text-xs text-muted-foreground">
-          שיוך חדש לתלמיד שכבר יש לו מנטור פעיל יסיים אוטומטית את השיוך הקודם (יישאר בהיסטוריה, לא יימחק).
+          שיוך לתלמיד שכבר יש לו מנטור פעיל הוא העברה: השיוך הקודם מסתיים היום (נשמר בהיסטוריה), המנטור החדש רואה את כל היסטוריית הליווי, והמנטור הקודם מאבד גישה לתלמיד.
         </p>
         <form onSubmit={handleAssign} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -192,6 +221,20 @@ export function AssignmentsPage() {
           </Table>
         </Card>
       )}
+      <Modal open={transfer !== null} onClose={() => setTransfer(null)} title="העברת תלמיד למנטור אחר">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm">
+            {transfer?.futureMeetings
+              ? `לתלמיד ${transfer.futureMeetings} פגישות עתידיות מתוכננות עם המנטור הקודם. מה לעשות איתן?`
+              : 'אין פגישות עתידיות מתוכננות עם המנטור הקודם.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={saving} onClick={() => void runTransfer('move')}>{transfer?.futureMeetings ? 'העברה למנטור החדש' : 'אישור העברה'}</Button>
+            {!!transfer?.futureMeetings && <Button variant="outline" disabled={saving} onClick={() => void runTransfer('cancel')}>ביטול הפגישות</Button>}
+            <Button variant="ghost" onClick={() => setTransfer(null)}>חזרה</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

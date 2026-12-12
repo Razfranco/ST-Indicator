@@ -19,6 +19,8 @@ import {
 import { Button } from "../../components/ui/button";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { toast } from "../../components/ui/toast";
+import { MeetingRecorder } from "./MeetingRecorder";
+import { deleteSession } from "../../lib/recordingStore";
 const statusLabel: Record<AiRun["status"], string> = {
   uploaded: "ההקלטה ממתינה לעיבוד",
   transcribing: "מתמלל את ההקלטה",
@@ -46,7 +48,7 @@ export function MeetingAiPanel({
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(""),
     [error, setError] = useState(""),
-    [file, setFile] = useState<File | null>(null),
+    [selectedFile, setFile] = useState<File | null>(null),
     [review, setReview] = useState("");
   const [audioUrl, setAudioUrl] = useState(""),
     [versions, setVersions] = useState<TranscriptVersion[]>([]),
@@ -144,14 +146,16 @@ export function MeetingAiPanel({
       if (r.status === "completed") return;
     }
   }
-  async function start(fromTranscript: boolean) {
+  /** מחזיר true כשההעלאה והוספה לתור (או העיבוד) הצליחו */
+  async function start(fromTranscript: boolean, recorded?: File): Promise<boolean> {
+    const file = recorded ?? selectedFile;
     if (!consentSaved) {
       setError(aiError("consent_required"));
-      return;
+      return false;
     }
     if (!fromTranscript) {
       try { if (!file) throw new Error('בחרו הקלטה.'); validateLocalRecording(file) }
-      catch (e) { setError((e as Error).message); return }
+      catch (e) { setError((e as Error).message); return false }
     }
     setBusy(true);
     setError("");
@@ -169,7 +173,7 @@ export function MeetingAiPanel({
             signal: controller.signal,
             onProgress: p => { if (mounted.current) setProgress(`מכווץ את ההקלטה במכשיר… ${Math.floor(p * 100)}% — יש להשאיר את המסך פתוח.`) },
           });
-        if (!mounted.current || controller.signal.aborted) return;
+        if (!mounted.current || controller.signal.aborted) return false;
         preparedCache.current = { original: file!, prepared };
         uploadFile = prepared.file;
         setCompressionInfo(prepared.compressed ? `ההקלטה כווצה מ־${(prepared.originalBytes / 1_000_000).toFixed(1)}MB ל־${(uploadFile.size / 1_000_000).toFixed(1)}MB. הגרסה המכווצת, במלוא אורך השיחה וללא הווידאו, היא שתישמר בפלטפורמה.` : '');
@@ -203,11 +207,13 @@ export function MeetingAiPanel({
         await processRun(run.id);
         if (mounted.current) toast.add({ title: "התמליל וטיוטת הסיכום נשמרו", type: "success" });
       }
+      return true;
     } catch (e) {
       if (mounted.current) {
         setError((e as Error).message);
         await load().catch(() => undefined);
       }
+      return false;
     } finally {
       if (mounted.current) {
         setBusy(false);
@@ -316,8 +322,19 @@ export function MeetingAiPanel({
               יש לסמן הסכמה להקלטה/תמלול ולשמור את הפגישה לפני העיבוד.
             </p>
           )}
+          <MeetingRecorder
+            meetingId={meetingId}
+            disabled={!ready || busy || !consentSaved}
+            onRecorded={async (recorded, sessionId) => {
+              setFile(recorded);
+              preparedCache.current = null;
+              setCompressionInfo("");
+              // הגיבוי המקומי נמחק רק אחרי שההקלטה עלתה ונכנסה לעיבוד
+              if (await start(false, recorded)) await deleteSession(sessionId);
+            }}
+          />
           <Field
-            label="הקלטת הפגישה"
+            label="או העלאת קובץ הקלטה"
             hint="MP3, M4A, MP4, WAV, WEBM, MPEG — אפשר לבחור קובץ עד 100MB. מעל 50MB השמע יכווץ במכשיר לפני ההעלאה; בפלטפורמה תישמר הגרסה המכווצת ללא הווידאו. שמרו אצלכם את קובץ המקור."
           >
             <input
@@ -331,7 +348,7 @@ export function MeetingAiPanel({
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              disabled={!ready || busy || !consentSaved || !file}
+              disabled={!ready || busy || !consentSaved || !selectedFile}
               onClick={() => void start(false)}
             >
               העלאה, תמלול וסיכום

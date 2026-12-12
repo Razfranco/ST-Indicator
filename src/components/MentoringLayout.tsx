@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 const baseTabs = [
   { to: '/mentoring/meetings', label: 'פגישות' },
   { to: '/mentoring/students', label: 'תלמידים' },
+  { to: '/mentoring/courses', label: 'קורסים פרונטליים' },
   { to: '/mentoring/profiles', label: 'פרופילי ליווי וארכיון' },
   { to: '/mentoring/coverage', label: 'בקרת ליווי' },
 ]

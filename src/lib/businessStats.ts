@@ -285,6 +285,7 @@ const FOLLOW_UP_NOTIFY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 export function leadAttentionReason(lead: Lead): LeadAttentionReason | null {
   if (lead.status === 'not_relevant' || lead.handled) return null
   if (lead.status === 'trial_week') {
+    if (lead.trial_outcome) return null
     if (lead.trial_week_expiry && daysUntil(lead.trial_week_expiry) <= TRIAL_ALERT_WINDOW_DAYS) return 'trial_ending'
     return null
   }

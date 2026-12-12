@@ -32,6 +32,11 @@ const CustomerFormPage = lazy(() =>
   import('./pages/business/CustomerFormPage').then((m) => ({ default: m.CustomerFormPage })),
 )
 const WebsiteCoursesPage = lazy(() => import('./pages/business/WebsiteCoursesPage').then(m=>({default:m.WebsiteCoursesPage})))
+const PeoplePage = lazy(() => import('./pages/business/PeoplePage').then(m => ({ default: m.PeoplePage })))
+const PersonPage = lazy(() => import('./pages/business/PersonPage').then(m => ({ default: m.PersonPage })))
+const LinkReviewPage = lazy(() => import('./pages/business/LinkReviewPage').then(m => ({ default: m.LinkReviewPage })))
+const CoursesPage = lazy(() => import('./pages/mentoring/CoursesPage').then(m => ({ default: m.CoursesPage })))
+const CohortPage = lazy(() => import('./pages/mentoring/CohortPage').then(m => ({ default: m.CohortPage })))
 const TrialsPage = lazy(() => import('./pages/business/TrialsPage').then(m=>({default:m.TrialsPage})))
 const LeadsPage = lazy(() => import('./pages/business/LeadsPage').then((m) => ({ default: m.LeadsPage })))
 const ExpensesPage = lazy(() =>
@@ -172,6 +177,9 @@ function App() {
           />
           <Route path="/business" element={<Navigate to="/business/customers" replace />} />
           <Route path="/business/notifications" element={<ProtectedRoute><Navigate to="/settings" replace /></ProtectedRoute>} />
+          <Route path="/business/people" element={businessPage(<PeoplePage />)} />
+          <Route path="/business/people/review" element={businessPage(<LinkReviewPage />)} />
+          <Route path="/business/people/:id" element={businessPage(<PersonPage />)} />
           <Route path="/business/customers" element={businessPage(<CustomersPage />)} />
           <Route path="/business/customers/new" element={businessPage(<CustomerFormPage />)} />
           <Route path="/business/customers/:id/edit" element={businessPage(<CustomerFormPage />)} />
@@ -192,6 +200,8 @@ function App() {
           <Route path="/mentoring/meetings/new" element={mentoringPage(<MeetingFormPage />)} />
           <Route path="/mentoring/meetings/:id/edit" element={mentoringPage(<MeetingFormPage />)} />
           <Route path="/mentoring/students" element={mentoringPage(<MentoringStudentsPage />)} />
+          <Route path="/mentoring/courses" element={mentoringPage(<CoursesPage />)} />
+          <Route path="/mentoring/courses/:id" element={mentoringPage(<CohortPage />)} />
           <Route
             path="/mentoring/assignments"
             element={

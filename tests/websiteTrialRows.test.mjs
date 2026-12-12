@@ -35,3 +35,21 @@ test('trial expiry uses a padded date without time for both date columns and tim
   assert.equal(formatTrialExpiry(null), '—')
   assert.equal(formatTrialExpiry('invalid'), '—')
 })
+
+test('saved outcomes attach to coupon rows by website trial id', () => {
+  const rows = grantedTrialRows([order], [trial, { ...trial, id: 'trial-2' }], new Map([['trial-1', 'purchased']]))
+  assert.deepEqual(rows.map(r => r.trial_outcome), ['purchased', null])
+})
+
+test('trial status separates active, expired awaiting update, and expired outcomes', async () => {
+  const { trialPhase } = await import('../src/lib/trialPhase.ts')
+  const day = 86400000
+  const future = new Date(Date.now() + 3 * day).toISOString()
+  const past = new Date(Date.now() - 3 * day).toISOString()
+  const today = new Date().toISOString()
+  assert.equal(trialPhase({ trial_week_expiry: future, trial_outcome: null }), 'active')
+  assert.equal(trialPhase({ trial_week_expiry: today, trial_outcome: null }), 'active')
+  assert.equal(trialPhase({ trial_week_expiry: past, trial_outcome: null }), 'expired')
+  assert.equal(trialPhase({ trial_week_expiry: past, trial_outcome: 'purchased' }), 'purchased')
+  assert.equal(trialPhase({ trial_week_expiry: past, trial_outcome: 'not_purchased' }), 'not_purchased')
+})

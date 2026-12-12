@@ -43,6 +43,7 @@ export type MentorshipMeeting = {
   topic: string | null
   notes: string | null
   consent_given: boolean
+  summary_focus?: string | null
   archived_at?: string | null
   archived_by?: string | null
 }

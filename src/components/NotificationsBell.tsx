@@ -1,3 +1,4 @@
+import { usePeopleDirectory } from '../lib/usePeople'
 import { Fragment, useMemo, useState } from 'react'
 import { useWebsitePurchases } from '../lib/useWebsitePurchases'
 import { useNavigate } from 'react-router-dom'
@@ -72,6 +73,8 @@ function BusinessNotificationsBell({ userId }: { userId: string }) {
   const { customers } = useCustomers()
   const { leads } = useLeads()
   const {trials,orders}=useWebsitePurchases()
+  const { links: personLinks, suggestions: personSuggestions } = usePeopleDirectory()
+  const autoLinks = personLinks.filter(l => l.method === 'auto' && !l.reviewed_at)
   const websiteAttention=trials.filter(t=>t.redeemed_at && (!t.access_granted_at || !t.notified_at || (!t.access_removed_at && new Date(t.expires_at!).getTime()<=Date.now()+7*86400000)))
   const storageKey = `business:read-website-purchases:${userId}`
   const [readPurchases, setReadPurchases] = useState(() => loadReadPurchases(storageKey))
@@ -104,9 +107,25 @@ function BusinessNotificationsBell({ userId }: { userId: string }) {
     () => leads.filter((l) => leadAttentionReason(l) === 'trial_ending'),
     [leads],
   )
-  const count = expiredCustomers.length + expiringSoonCustomers.length + followUpLeads.length + trialLeads.length + websiteAttention.length + unreadPurchases.length
+  const count = (autoLinks.length ? 1 : 0) + (personSuggestions.length ? 1 : 0) + expiredCustomers.length + expiringSoonCustomers.length + followUpLeads.length + trialLeads.length + websiteAttention.length + unreadPurchases.length
 
   const sections = [
+    (autoLinks.length > 0 || personSuggestions.length > 0) && (
+      <DropdownMenuGroup key="person-links">
+        <DropdownMenuLabel>שיוכים לבדיקה</DropdownMenuLabel>
+        {autoLinks.length > 0 && (
+          <DropdownMenuItem onClick={() => navigate('/business/people/review')} className="flex-col items-start gap-0.5 py-2">
+            <span className="font-medium">{autoLinks.length} רשומות שויכו אוטומטית לאנשים קיימים</span>
+            <span className="text-xs text-muted-foreground">{autoLinks.slice(0, 3).map(l => l.source_name).join(' · ')}{autoLinks.length > 3 ? '…' : ''}</span>
+          </DropdownMenuItem>
+        )}
+        {personSuggestions.length > 0 && (
+          <DropdownMenuItem onClick={() => navigate('/business/people/review')}>
+            <span>{personSuggestions.length} התאמות אפשריות (אותו טלפון, שם אחר)</span>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuGroup>
+    ),
     unreadPurchases.length > 0 && (
       <DropdownMenuGroup key="website-purchases">
         <DropdownMenuLabel>רכישות חדשות מהאתר</DropdownMenuLabel>

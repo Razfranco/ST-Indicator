@@ -1,0 +1,16 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><title>Meeting recorder test</title>
+<div id="root"></div><output id="result"></output>
+<script type="module">
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MeetingRecorder } from '/src/pages/mentoring/MeetingRecorder.tsx'
+import { pendingSessions } from '/src/lib/recordingStore.ts'
+window.pending = () => pendingSessions('test-meeting').then(s => s.length)
+createRoot(document.querySelector('#root')).render(createElement(MeetingRecorder, {
+  meetingId: 'test-meeting', disabled: false,
+  onRecorded: async (file, sessionId) => {
+    const decoded = await new AudioContext().decodeAudioData(await file.arrayBuffer()).catch(() => null)
+    document.querySelector('#result').textContent = JSON.stringify({ name: file.name, size: file.size, type: file.type, sessionId, seconds: decoded?.duration ?? null, channels: decoded?.numberOfChannels ?? null })
+  },
+}))
+</script></html>

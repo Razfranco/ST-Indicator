@@ -43,6 +43,7 @@ export type CustomerBillingInsert = Omit<CustomerBilling, 'id' | 'created_at'> &
 export type CustomerBillingUpdate = Partial<CustomerBillingInsert>
 
 export type LeadStatus = 'relevant' | 'not_relevant' | 'trial_week'
+export type TrialOutcome = 'purchased' | 'not_purchased'
 
 export type Lead = {
   id: string
@@ -55,7 +56,15 @@ export type Lead = {
   follow_up_at: string | null
   status: LeadStatus
   trial_week_expiry: string | null
+  trial_outcome: TrialOutcome | null
   handled: boolean
+}
+
+/** תוצאת ניסיון למימוש קופון מהאתר (הרשומה עצמה נשמרת באתר) */
+export type WebsiteTrialOutcome = {
+  trial_id: string
+  outcome: TrialOutcome
+  updated_at: string
 }
 
 export type LeadInsert = Omit<Lead, 'id' | 'created_at'> & Partial<Pick<Lead, 'id' | 'created_at'>>

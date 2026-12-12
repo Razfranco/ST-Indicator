@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatTrialExpiry } from '../../lib/format'
 import { Link } from 'react-router-dom'
 import { LeadsPage, type ExternalTrialRow } from './LeadsPage'
@@ -9,10 +9,31 @@ import {
 } from '../../lib/useWebsitePurchases'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
+import { supabase } from '../../lib/supabaseClient'
+import type { TrialOutcome } from '../../types/business.types'
 export function TrialsPage() {
   const { orders, trials, error, loading, refresh } = useWebsitePurchases()
   const [actionError, setActionError] = useState(''),
-    [busy, setBusy] = useState('')
+    [busy, setBusy] = useState(''),
+    [outcomes, setOutcomes] = useState<Map<string, TrialOutcome>>(new Map())
+  useEffect(() => {
+    supabase.from('website_trial_outcomes').select('trial_id, outcome').then(({ data, error }) => {
+      if (error) setActionError(error.message)
+      else setOutcomes(new Map((data ?? []).map(r => [r.trial_id, r.outcome])))
+    })
+  }, [])
+  async function setOutcome(trialId: string, outcome: TrialOutcome | null) {
+    const { error } = outcome
+      ? await supabase.from('website_trial_outcomes').upsert({ trial_id: trialId, outcome, updated_at: new Date().toISOString() })
+      : await supabase.from('website_trial_outcomes').delete().eq('trial_id', trialId)
+    if (error) throw new Error(error.message)
+    setOutcomes(prev => {
+      const next = new Map(prev)
+      if (outcome) next.set(trialId, outcome)
+      else next.delete(trialId)
+      return next
+    })
+  }
   async function act(id: string, action: 'grant' | 'remove' | 'retry') {
     setBusy(id)
     setActionError('')
@@ -25,9 +46,9 @@ export function TrialsPage() {
       setBusy('')
     }
   }
-  const confirmedRows: ExternalTrialRow[] = grantedTrialRows(orders, trials).map(row => {
+  const confirmedRows: ExternalTrialRow[] = grantedTrialRows(orders, trials, outcomes).map(row => {
     const trial = trials.find(t => 'website-trial:' + t.id === row.id)!
-    return { ...row, onDelete: async () => { await websiteRequest({ id: trial.id, action: 'archive' }); await refresh() }, actions: <div className="flex flex-wrap gap-2">
+    return { ...row, onOutcome: (outcome: TrialOutcome | null) => setOutcome(trial.id, outcome), onDelete: async () => { await websiteRequest({ id: trial.id, action: 'archive' }); await refresh() }, actions: <div className="flex flex-wrap gap-2">
       <Link className="underline" to={'/business/courses/' + trial.order_id}>פרטי הרכישה והקופון</Link>
       {!trial.access_removed_at && <Button variant="outline" disabled={busy === trial.id} onClick={() => void act(trial.id, 'remove')}>סימון שהוסרה גישה</Button>}
       {!trial.notified_at && <Button variant="outline" disabled={busy === trial.id} onClick={() => void act(trial.id, 'retry')}>שליחת ההתראה למייל</Button>}

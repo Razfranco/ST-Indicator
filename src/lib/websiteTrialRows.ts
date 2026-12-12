@@ -1,8 +1,8 @@
-import type { Lead } from '../types/business.types'
+import type { Lead, TrialOutcome } from '../types/business.types'
 import type { WebsiteOrder, WebsiteTrial } from './useWebsitePurchases'
 
 /** Display canonical website records without copying them into the legacy leads table. */
-export function grantedTrialRows(orders: WebsiteOrder[], trials: WebsiteTrial[]): Lead[] {
+export function grantedTrialRows(orders: WebsiteOrder[], trials: WebsiteTrial[], outcomes: ReadonlyMap<string, TrialOutcome> = new Map()): Lead[] {
   const byId = new Map(orders.map(order => [order.id, order]))
   return trials.flatMap(trial => {
     const order = byId.get(trial.order_id)
@@ -15,6 +15,7 @@ export function grantedTrialRows(orders: WebsiteOrder[], trials: WebsiteTrial[])
       source: 'מימוש קופון קורס דיגיטלי',
       status: 'trial_week' as const,
       trial_week_expiry: trial.expires_at,
+      trial_outcome: outcomes.get(trial.id) ?? null,
       follow_up: null,
       follow_up_at: null,
       handled: !!trial.access_removed_at,

@@ -1,3 +1,4 @@
+import type { Person, PersonLink, PersonMatchSuggestion, CourseCohort, CourseEnrollment, CourseSession, SessionAttendance } from './people.types'
 import type { AiRun, AiSettings, StudentProfile, TranscriptVersion, SummaryReview } from '../lib/mentoringAi'
 import type {
   AdditionalExpense,
@@ -14,6 +15,7 @@ import type {
   FixedExpenseUpdate,
   Lead,
   LeadInsert,
+  WebsiteTrialOutcome,
   LeadUpdate,
   TreasuryTransaction,
   TreasuryTransactionInsert,
@@ -106,6 +108,54 @@ export type Database = {
         Update: LeadUpdate
         Relationships: []
       }
+      people: {
+        Row: Person
+        Insert: Omit<Person, 'id' | 'created_at'> & Partial<Pick<Person, 'id'>>
+        Update: Partial<Person>
+        Relationships: []
+      }
+      person_links: {
+        Row: PersonLink
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      person_match_suggestions: {
+        Row: PersonMatchSuggestion
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      course_cohorts: {
+        Row: CourseCohort
+        Insert: Omit<CourseCohort, 'id' | 'created_at'> & Partial<Pick<CourseCohort, 'id'>>
+        Update: Partial<CourseCohort>
+        Relationships: []
+      }
+      course_enrollments: {
+        Row: CourseEnrollment
+        Insert: Pick<CourseEnrollment, 'cohort_id' | 'student_id'> & Partial<CourseEnrollment>
+        Update: Partial<CourseEnrollment>
+        Relationships: []
+      }
+      course_sessions: {
+        Row: CourseSession
+        Insert: Omit<CourseSession, 'id' | 'created_at' | 'notes'> & Partial<CourseSession>
+        Update: Partial<CourseSession>
+        Relationships: []
+      }
+      session_attendance: {
+        Row: SessionAttendance
+        Insert: Omit<SessionAttendance, 'note'> & Partial<SessionAttendance>
+        Update: Partial<SessionAttendance>
+        Relationships: []
+      }
+      website_trial_outcomes: {
+        Row: WebsiteTrialOutcome
+        Insert: Omit<WebsiteTrialOutcome, 'updated_at'> & Partial<Pick<WebsiteTrialOutcome, 'updated_at'>>
+        Update: Partial<WebsiteTrialOutcome>
+        Relationships: []
+      }
       additional_expenses: {
         Row: AdditionalExpense
         Insert: AdditionalExpenseInsert
@@ -165,7 +215,15 @@ export type Database = {
       }
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      confirm_person_link: { Args: { p_link: string }; Returns: undefined }
+      reject_person_link: { Args: { p_link: string }; Returns: string }
+      link_person_manually: { Args: { p_type: string; p_id: string; p_person: string }; Returns: undefined }
+      merge_people: { Args: { p_keep: string; p_drop: string }; Returns: undefined }
+      resolve_person_suggestion: { Args: { p_suggestion: string; p_accept: boolean }; Returns: undefined }
+      link_website_records: { Args: { p_records: { type: string; id: string; name: string; phone: string; email: string | null }[] }; Returns: number }
+      transfer_student: { Args: { p_student: string; p_new_mentor: string; p_future_meetings: 'move' | 'cancel' }; Returns: number }
+    }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
   }

@@ -37,7 +37,8 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import { followUpCountdown, leadNeedsAttention } from '../../lib/businessStats'
-import type { Lead, LeadStatus } from '../../types/business.types'
+import type { Lead, LeadStatus, TrialOutcome } from '../../types/business.types'
+import { TRIAL_PHASES, trialExpired, trialPhase, trialPhaseClass, trialPhaseLabel } from '../../lib/trialPhase'
 
 function toDatetimeLocalValue(iso: string | null): string {
   if (!iso) return ''
@@ -72,6 +73,7 @@ interface FormState {
   follow_up_at: string
   status: LeadStatus
   trial_week_expiry: string
+  trial_outcome: TrialOutcome | ''
   handled: boolean
 }
 
@@ -84,6 +86,7 @@ const emptyForm: FormState = {
   follow_up_at: '',
   status: 'relevant',
   trial_week_expiry: '',
+  trial_outcome: '',
   handled: false,
 }
 
@@ -97,6 +100,7 @@ function toForm(lead: Lead): FormState {
     follow_up_at: toDatetimeLocalValue(lead.follow_up_at),
     status: lead.status,
     trial_week_expiry: lead.trial_week_expiry ?? '',
+    trial_outcome: lead.trial_outcome ?? '',
     handled: lead.handled,
   }
 }
@@ -111,6 +115,7 @@ function toPayload(form: FormState) {
     follow_up_at: form.follow_up_at ? new Date(form.follow_up_at).toISOString() : null,
     status: form.status,
     trial_week_expiry: form.status === 'trial_week' ? form.trial_week_expiry || null : null,
+    trial_outcome: form.status === 'trial_week' ? form.trial_outcome || null : null,
     handled: form.handled,
   }
 }
@@ -148,6 +153,45 @@ function FollowUpCell({ followUpAt }: { followUpAt: string | null }) {
   )
 }
 
+/** סטטוס איש ניסיון: פעיל מוצג כתג; אחרי שפג — בחירה בין "פג ורכש" ל"פג ולא רכש" */
+function TrialStatusControl({
+  lead,
+  onChange,
+}: {
+  lead: Lead
+  onChange: (outcome: TrialOutcome | null) => Promise<void>
+}) {
+  const [saving, setSaving] = useState(false)
+  const phase = trialPhase(lead)
+  if (phase === 'active') {
+    return (
+      <Badge variant="outline" className={`border-transparent ${trialPhaseClass.active}`}>
+        {trialPhaseLabel.active}
+      </Badge>
+    )
+  }
+  return (
+    <select
+      aria-label={`סטטוס ניסיון של ${lead.full_name}`}
+      value={lead.trial_outcome ?? ''}
+      disabled={saving}
+      onChange={async (e) => {
+        setSaving(true)
+        try {
+          await onChange((e.target.value || null) as TrialOutcome | null)
+        } finally {
+          setSaving(false)
+        }
+      }}
+      className={`h-6 w-fit cursor-pointer rounded-full border-0 px-2 text-xs font-medium ${trialPhaseClass[phase]}`}
+    >
+      <option value="">{trialPhaseLabel.expired}</option>
+      <option value="purchased">{trialPhaseLabel.purchased}</option>
+      <option value="not_purchased">{trialPhaseLabel.not_purchased}</option>
+    </select>
+  )
+}
+
 function LeadCard({
   lead: l,
   selected,
@@ -156,6 +200,7 @@ function LeadCard({
   onDelete,
   deleting,
   externalActions,
+  onTrialOutcome,
 }: {
   lead: Lead
   selected: boolean
@@ -164,6 +209,7 @@ function LeadCard({
   onDelete: () => void
   deleting: boolean
   externalActions?: ReactNode
+  onTrialOutcome?: (outcome: TrialOutcome | null) => Promise<void>
 }) {
   const needsAttention = leadNeedsAttention(l)
   return (
@@ -179,9 +225,13 @@ function LeadCard({
               דורש טיפול
             </Badge>
           )}
-          <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
-            {statusLabel[l.status]}
-          </Badge>
+          {onTrialOutcome ? (
+            <TrialStatusControl lead={l} onChange={onTrialOutcome} />
+          ) : (
+            <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
+              {statusLabel[l.status]}
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -316,6 +366,19 @@ function LeadFormFields({
             />
           </Field>
         )}
+        {form.status === 'trial_week' && (form.trial_outcome || trialExpired(form)) && (
+          <Field label="תוצאת תקופת הניסיון" hint="אחרי שתקופת הניסיון פגה">
+            <select
+              value={form.trial_outcome}
+              onChange={(e) => update('trial_outcome', e.target.value as TrialOutcome | '')}
+              className={inputClass}
+            >
+              <option value="">{trialPhaseLabel.expired}</option>
+              <option value="purchased">{trialPhaseLabel.purchased}</option>
+              <option value="not_purchased">{trialPhaseLabel.not_purchased}</option>
+            </select>
+          </Field>
+        )}
       </div>
       <Field label="הערה">
         <textarea
@@ -338,7 +401,11 @@ function LeadFormFields({
   )
 }
 
-export type ExternalTrialRow = Lead & { actions: ReactNode; onDelete: () => Promise<void> }
+export type ExternalTrialRow = Lead & {
+  actions: ReactNode
+  onDelete: () => Promise<void>
+  onOutcome: (outcome: TrialOutcome | null) => Promise<void>
+}
 const noExternalRows: ExternalTrialRow[] = []
 
 export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{trialsOnly?:boolean; externalTrials?:ExternalTrialRow[]}) {
@@ -364,7 +431,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
   const [nameFilter, setNameFilter] = useState(searchParams.get('name') ?? '')
   const [phoneFilter, setPhoneFilter] = useState(searchParams.get('phone') ?? '')
   const [sourceFilter, setSourceFilter] = useState(searchParams.get('source') ?? '')
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | ''>((searchParams.get('status') as LeadStatus) ?? '')
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') ?? '')
   const [followUpFilter, setFollowUpFilter] = useState(searchParams.get('followUp') ?? '')
 
   const [sortField, setSortField] = useState<SortField | null>((searchParams.get('sort') as SortField) ?? null)
@@ -396,7 +463,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
       if (nameFilter && !l.full_name.includes(nameFilter)) return false
       if (phoneFilter && !l.phone.includes(phoneFilter)) return false
       if (sourceFilter && l.source !== sourceFilter) return false
-      if (statusFilter && l.status !== statusFilter) return false
+      if (statusFilter && (trialsOnly ? trialPhase(l) : l.status) !== statusFilter) return false
       if (followUpFilter && !(l.follow_up ?? '').includes(followUpFilter)) return false
       return true
     })
@@ -415,7 +482,9 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
           cmp = a.source.localeCompare(b.source, 'he')
           break
         case 'status':
-          cmp = statusLabel[a.status].localeCompare(statusLabel[b.status], 'he')
+          cmp = trialsOnly
+            ? TRIAL_PHASES.indexOf(trialPhase(a)) - TRIAL_PHASES.indexOf(trialPhase(b))
+            : statusLabel[a.status].localeCompare(statusLabel[b.status], 'he')
           break
         case 'follow_up_at':
           cmp = compareNullableTime(a.follow_up_at, b.follow_up_at)
@@ -427,7 +496,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
       return sortDir === 'asc' ? cmp : -cmp
     })
     return copy
-  }, [filtered, sortField, sortDir])
+  }, [filtered, sortField, sortDir, trialsOnly])
 
   function toggleSort(field: SortField) {
     if (field === sortField) {
@@ -541,6 +610,29 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
     closeEdit()
   }
 
+  async function setTrialOutcome(lead: Lead, outcome: TrialOutcome | null) {
+    setActionError(null)
+    try {
+      const external = externalById.get(lead.id)
+      if (external) await external.onOutcome(outcome)
+      else {
+        const { error } = await supabase.from('leads').update({ trial_outcome: outcome }).eq('id', lead.id)
+        if (error) throw new Error(error.message)
+      }
+      toast.add({ title: `${lead.full_name}: ${trialPhaseLabel[outcome ?? 'expired']}`, type: 'success' })
+    } catch (e) {
+      const message = (e as Error).message
+      setActionError(message)
+      toast.add({ title: 'שגיאה בעדכון סטטוס הניסיון', description: message, type: 'error' })
+    }
+  }
+
+  const phaseCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const l of leads) if (l.status === 'trial_week') counts[trialPhase(l)] = (counts[trialPhase(l)] ?? 0) + 1
+    return counts
+  }, [leads])
+
   async function handleDeleteMany(ids: string[]) {
     setDeletingIds(new Set(ids))
     setActionError(null)
@@ -573,6 +665,23 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
   return (
     <div className="flex flex-col gap-5">
       <h2 className="font-heading text-xl font-semibold">{trialsOnly?'אנשי תקופת ניסיון':'לידים'} ({filtered.length})</h2>
+
+      {trialsOnly && (
+        <div className="flex flex-wrap gap-2">
+          {TRIAL_PHASES.map((phase) => (
+            <button
+              key={phase}
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === phase ? '' : phase)}
+              className={`rounded-full px-3 py-1 text-sm font-medium transition ${trialPhaseClass[phase]} ${
+                statusFilter === phase ? 'ring-2 ring-ring' : ''
+              }`}
+            >
+              {trialPhaseLabel[phase]} · {phaseCounts[phase] ?? 0}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <Alert variant="destructive">
@@ -634,13 +743,13 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
         <FilterField label="סטטוס">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as LeadStatus | '')}
+            onChange={(e) => setStatusFilter(e.target.value)}
             className={filterInputClass}
           >
             <option value="">הכל</option>
-            {STATUSES.map((s) => (
+            {(trialsOnly ? TRIAL_PHASES : STATUSES).map((s) => (
               <option key={s} value={s}>
-                {statusLabel[s]}
+                {trialsOnly ? trialPhaseLabel[s as keyof typeof trialPhaseLabel] : statusLabel[s as LeadStatus]}
               </option>
             ))}
           </select>
@@ -676,6 +785,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
                 onDelete={() => setPendingDeleteIds([l.id])}
                 deleting={deletingIds.has(l.id)}
                 externalActions={externalById.get(l.id)?.actions}
+                onTrialOutcome={trialsOnly ? (outcome) => setTrialOutcome(l, outcome) : undefined}
               />
             ))}
           </div>
@@ -734,9 +844,13 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
                             דורש טיפול
                           </Badge>
                         )}
-                        <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
-                          {statusLabel[l.status]}
-                        </Badge>
+                        {trialsOnly ? (
+                          <TrialStatusControl lead={l} onChange={(outcome) => setTrialOutcome(l, outcome)} />
+                        ) : (
+                          <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
+                            {statusLabel[l.status]}
+                          </Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground" dir="ltr">

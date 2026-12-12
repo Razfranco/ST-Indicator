@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { NotificationsBell } from './NotificationsBell'
 
 const tabs = [
+  { to: '/business/people', label: 'אנשים' },
   { to: '/business/customers', label: 'מנויי אינדיקטור' },
   { to: '/business/courses', label: 'מנויי קורס' },
   { to: '/business/trial-coupons', label: 'קופון ניסיון אינדיקטור' },
