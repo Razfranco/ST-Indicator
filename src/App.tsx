@@ -12,6 +12,9 @@ import type { NavItem } from './components/Layout'
 import { BusinessLayout } from './components/BusinessLayout'
 import { MentoringLayout } from './components/MentoringLayout'
 import { Toaster } from './components/ui/toast'
+import { AppShell } from './components/shell/AppShell'
+import { Skeleton } from './components/ui/skeleton'
+import { navAccessFor } from './lib/navigation'
 import { LoginPage } from './pages/LoginPage'
 import { PlatformSelectPage } from './pages/PlatformSelectPage'
 import { TradeListPage } from './pages/TradeListPage'
@@ -60,12 +63,40 @@ const MentoringStudentsPage = lazy(() =>
 const AssignmentsPage = lazy(() =>
   import('./pages/mentoring/AssignmentsPage').then((m) => ({ default: m.AssignmentsPage })),
 )
+const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
 const CoverageReportPage = lazy(() =>
   import('./pages/mentoring/CoverageReportPage').then((m) => ({ default: m.CoverageReportPage })),
 )
 
 function PageFallback() {
-  return <p className="py-10 text-center text-muted-foreground">טוען...</p>
+  return (
+    <div className="flex flex-col gap-4 py-2" aria-busy="true" aria-label="טוען">
+      <Skeleton className="h-7 w-48" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  )
+}
+
+/** הגדרות: במעטפת ה-ERP למי שיש גישה עסקית/מנטורינג, אחרת ב-Layout של הביצועים */
+function SettingsShell({ children }: { children: ReactNode }) {
+  const { profile } = useAuth()
+  const a = navAccessFor(profile)
+  if (a.business || a.mentor) return <AppShell>{children}</AppShell>
+  return <Layout navItems={[]}>{children}</Layout>
+}
+
+function HomeRoute() {
+  const { profile } = useAuth()
+  const a = navAccessFor(profile)
+  if (!a.business && !a.mentor) return <Navigate to="/" replace />
+  return (
+    <AppShell>
+      <Suspense fallback={<PageFallback />}>
+        <HomePage />
+      </Suspense>
+    </AppShell>
+  )
 }
 
 const performanceBaseNavItems: NavItem[] = [
@@ -101,11 +132,11 @@ function businessPage(element: ReactNode) {
   return (
     <ProtectedRoute>
       <BusinessRoute>
-        <Layout navItems={[]}>
+        <AppShell>
           <Suspense fallback={<PageFallback />}>
             <BusinessLayout>{element}</BusinessLayout>
           </Suspense>
-        </Layout>
+        </AppShell>
       </BusinessRoute>
     </ProtectedRoute>
   )
@@ -116,11 +147,11 @@ function mentoringPage(element: ReactNode) {
   return (
     <ProtectedRoute>
       <MentoringRoute>
-        <Layout navItems={[]}>
+        <AppShell>
           <Suspense fallback={<PageFallback />}>
             <MentoringLayout>{element}</MentoringLayout>
           </Suspense>
-        </Layout>
+        </AppShell>
       </MentoringRoute>
     </ProtectedRoute>
   )
@@ -141,7 +172,8 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/settings" element={<ProtectedRoute><Layout navItems={[]}><Suspense fallback={<PageFallback />}><h2 className="mb-4 text-2xl font-semibold">הגדרות</h2><NotificationSettingsPage /></Suspense></Layout></ProtectedRoute>} />
+          <Route path="/settings" element={<ProtectedRoute><SettingsShell><Suspense fallback={<PageFallback />}><h2 className="mb-4 text-2xl font-semibold">הגדרות</h2><NotificationSettingsPage /></Suspense></SettingsShell></ProtectedRoute>} />
+          <Route path="/home" element={<ProtectedRoute><HomeRoute /></ProtectedRoute>} />
           <Route path="/performance" element={performancePage(<TradeListPage />)} />
           <Route path="/performance/new" element={performancePage(<TradeFormPage />)} />
           <Route path="/performance/edit/:id" element={performancePage(<TradeFormPage />)} />
@@ -208,13 +240,13 @@ function App() {
               <ProtectedRoute>
                 <MentoringRoute>
                   <AdminRoute>
-                    <Layout navItems={[]}>
+                    <AppShell>
                       <Suspense fallback={<PageFallback />}>
                         <MentoringLayout>
                           <AssignmentsPage />
                         </MentoringLayout>
                       </Suspense>
-                    </Layout>
+                    </AppShell>
                   </AdminRoute>
                 </MentoringRoute>
               </ProtectedRoute>
@@ -225,13 +257,13 @@ function App() {
             element={
               <ProtectedRoute>
                 <MentoringRoute>
-                  <Layout navItems={[]}>
+                  <AppShell>
                     <Suspense fallback={<PageFallback />}>
                       <MentoringLayout>
                         <CoverageReportPage />
                       </MentoringLayout>
                     </Suspense>
-                  </Layout>
+                  </AppShell>
                 </MentoringRoute>
               </ProtectedRoute>
             }

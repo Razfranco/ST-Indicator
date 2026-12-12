@@ -1,18 +1,9 @@
-import { usePeopleDirectory } from '../lib/usePeople'
+import { useBusinessAttention } from '../lib/useBusinessAttention'
 import { Fragment, useMemo, useState } from 'react'
-import { useWebsitePurchases } from '../lib/useWebsitePurchases'
 import { useNavigate } from 'react-router-dom'
 import { Bell } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { useCustomers } from '../lib/useCustomers'
-import { useLeads } from '../lib/useLeads'
-import {
-  customerExpiringSoon,
-  daysUntil,
-  followUpCountdown,
-  leadAttentionReason,
-  needsAccessRemoval,
-} from '../lib/businessStats'
+import { daysUntil, followUpCountdown, leadAttentionReason } from '../lib/businessStats'
 import type { Customer } from '../types/business.types'
 import {
   DropdownMenu,
@@ -70,12 +61,16 @@ export function NotificationsBell() {
 
 function BusinessNotificationsBell({ userId }: { userId: string }) {
   const navigate = useNavigate()
-  const { customers } = useCustomers()
-  const { leads } = useLeads()
-  const {trials,orders}=useWebsitePurchases()
-  const { links: personLinks, suggestions: personSuggestions } = usePeopleDirectory()
-  const autoLinks = personLinks.filter(l => l.method === 'auto' && !l.reviewed_at)
-  const websiteAttention=trials.filter(t=>t.redeemed_at && (!t.access_granted_at || !t.notified_at || (!t.access_removed_at && new Date(t.expires_at!).getTime()<=Date.now()+7*86400000)))
+  const {
+    orders,
+    autoLinks,
+    personSuggestions,
+    websiteAttention,
+    expiredCustomers,
+    expiringSoonCustomers,
+    followUpLeads,
+    trialLeads,
+  } = useBusinessAttention()
   const storageKey = `business:read-website-purchases:${userId}`
   const [readPurchases, setReadPurchases] = useState(() => loadReadPurchases(storageKey))
   const unreadPurchases = useMemo(() => {
@@ -93,20 +88,6 @@ function BusinessNotificationsBell({ userId }: { userId: string }) {
     }
   }
 
-  const expiredCustomers = useMemo(() => customers.filter(needsAccessRemoval), [customers])
-  const expiringSoonCustomers = useMemo(() => customers.filter(customerExpiringSoon), [customers])
-  const followUpLeads = useMemo(
-    () =>
-      leads.filter((l) => {
-        const reason = leadAttentionReason(l)
-        return reason === 'follow_up_soon' || reason === 'overdue_follow_up'
-      }),
-    [leads],
-  )
-  const trialLeads = useMemo(
-    () => leads.filter((l) => leadAttentionReason(l) === 'trial_ending'),
-    [leads],
-  )
   const count = (autoLinks.length ? 1 : 0) + (personSuggestions.length ? 1 : 0) + expiredCustomers.length + expiringSoonCustomers.length + followUpLeads.length + trialLeads.length + websiteAttention.length + unreadPurchases.length
 
   const sections = [

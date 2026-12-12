@@ -46,6 +46,7 @@ input[type="datetime-local"] {
 @theme inline {
   --font-sans: 'Geist Variable', sans-serif;
   --font-heading: 'Fraunces Variable', 'Geist Variable', serif;
+  --color-shell: var(--shell);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -109,6 +110,7 @@ input[type="datetime-local"] {
   --input: #e4ddce;
   --ring: #0f5132;
   --gold: #b08d57;
+  --shell: #0c2a1e;
   --gold-foreground: #1c1b19;
   --chart-1: #1b7a43;
   --chart-2: #b3261e;
@@ -169,5 +171,13 @@ input[type="datetime-local"] {
   }
   html {
     @apply font-sans;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

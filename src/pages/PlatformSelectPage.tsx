@@ -2,6 +2,7 @@ import { SettingsLink } from '../components/SettingsLink'
 import { Navigate, Link } from 'react-router-dom'
 import { BarChart3, Briefcase, GraduationCap } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { homePathFor, navAccessFor } from '../lib/navigation'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 
@@ -32,8 +33,9 @@ export function PlatformSelectPage() {
     },
   ].filter((p) => p.available)
 
-  if (platforms.length === 1) {
-    return <Navigate to={platforms[0].to} replace />
+  const home = homePathFor(navAccessFor(profile))
+  if (home) {
+    return <Navigate to={home} replace />
   }
 
   return (
