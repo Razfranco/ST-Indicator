@@ -459,7 +459,8 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
 
   const filtered = useMemo(() => {
     return leads.filter((l) => {
-      if ((l.status === 'trial_week') !== trialsOnly) return false
+      const showTrialLeads = trialsOnly || statusFilter === 'trial_week'
+      if ((l.status === 'trial_week') !== showTrialLeads) return false
       if (nameFilter && !l.full_name.includes(nameFilter)) return false
       if (phoneFilter && !l.phone.includes(phoneFilter)) return false
       if (sourceFilter && l.source !== sourceFilter) return false
@@ -785,7 +786,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
                 onDelete={() => setPendingDeleteIds([l.id])}
                 deleting={deletingIds.has(l.id)}
                 externalActions={externalById.get(l.id)?.actions}
-                onTrialOutcome={trialsOnly ? (outcome) => setTrialOutcome(l, outcome) : undefined}
+                onTrialOutcome={l.status === 'trial_week' ? (outcome) => setTrialOutcome(l, outcome) : undefined}
               />
             ))}
           </div>
@@ -844,7 +845,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
                             דורש טיפול
                           </Badge>
                         )}
-                        {trialsOnly ? (
+                        {l.status === 'trial_week' ? (
                           <TrialStatusControl lead={l} onChange={(outcome) => setTrialOutcome(l, outcome)} />
                         ) : (
                           <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
