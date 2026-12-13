@@ -17,6 +17,8 @@ import { toast } from '../../components/ui/toast'
 import type { CourseType } from '../../types/people.types'
 
 const today = () => new Date().toISOString().slice(0, 10)
+/** שם המחזור נגזר אוטומטית מתאריך הפתיחה (העמודה בטבלה חובה) */
+const cohortName = (startsOn: string) => 'מחזור ' + new Date(startsOn).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })
 
 /** קורסים פרונטליים (סווינג / מסחר יומי) — למעקב לקוחות ומנטורים בלבד, בלי נתונים כספיים */
 export function CoursesPage() {
@@ -27,17 +29,17 @@ export function CoursesPage() {
   const mentors = useMemo(() => profiles.filter(p => p.mentor_access), [profiles])
   const lecturerName = (id: string) => id === profile?.id ? 'אני' : profiles.find(p => p.id === id)?.email.split('@')[0] ?? 'מרצה'
 
-  const [form, setForm] = useState({ course_type: 'swing' as CourseType, name: '', starts_on: today(), location: '', lecturer_user_id: '' })
+  const [form, setForm] = useState({ course_type: 'swing' as CourseType, starts_on: today(), location: '', lecturer_user_id: '' })
   const [saving, setSaving] = useState(false)
 
   async function create(e: FormEvent) {
     e.preventDefault()
     setSaving(true)
-    const { error } = await supabase.from('course_cohorts').insert({ ...form, name: form.name.trim(), location: form.location.trim() || null, notes: null })
+    const { error } = await supabase.from('course_cohorts').insert({ ...form, name: cohortName(form.starts_on), location: form.location.trim() || null, notes: null })
     setSaving(false)
     if (error) { toast.add({ title: 'יצירת המחזור נכשלה', description: error.message, type: 'error' }); return }
     toast.add({ title: 'המחזור נוצר', type: 'success' })
-    setForm(f => ({ ...f, name: '', location: '' }))
+    setForm(f => ({ ...f, location: '' }))
     await reload()
   }
 
@@ -55,9 +57,6 @@ export function CoursesPage() {
                 <option value="swing">{courseTypeLabel.swing}</option>
                 <option value="day_trading">{courseTypeLabel.day_trading}</option>
               </select>
-            </Field>
-            <Field label="שם המחזור" required hint="לדוגמה: מחזור 4 — ינואר 2027">
-              <input required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={inputClass} />
             </Field>
             <Field label="מרצה (מנטור)" required>
               <select required value={form.lecturer_user_id} onChange={e => setForm(f => ({ ...f, lecturer_user_id: e.target.value }))} className={inputClass}>
