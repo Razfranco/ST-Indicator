@@ -111,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setDrawerOpen(false), [pathname])
 
-  const mobileItems = groups.flatMap((g) => g.items).filter((i) => i.mobile).slice(0, 4)
+  const mobileItems = groups.flatMap((g) => g.items).filter((i) => i.mobile).slice(0, 5)
   const sub = current ? subPageLabel(pathname, current.item.to) : null
   const narrow = isNarrowRoute(pathname)
 
@@ -194,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           const Icon = navIcons[item.icon]
           const active = current?.item.to === item.to
           return (
-            <NavLink key={item.to} to={item.to} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}>
+            <NavLink key={item.to} to={item.to} className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}>
               <Icon className="h-5 w-5" />
               <span className="max-w-full truncate px-1">{item.label}</span>
             </NavLink>

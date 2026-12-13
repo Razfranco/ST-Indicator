@@ -1,4 +1,5 @@
 import { usingPlatformServer } from "../../lib/mentoringAi";
+import { uploadRecording } from "../../lib/recordings";
 import { prepareRecording, validateLocalRecording, type PreparedRecording } from "../../lib/recordingCompression";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -201,16 +202,7 @@ export function MeetingAiPanel({
       await load();
       if (!fromTranscript) {
         setProgress("מעלה הקלטה לאחסון פרטי…");
-        const r = await supabase.storage
-          .from("mentoring-recordings")
-          .upload(run.recording_path!, uploadFile!, {
-            upsert: false,
-            contentType: uploadFile!.type || "application/octet-stream",
-          });
-        if (r.error)
-          throw Error(
-            "העלאת ההקלטה לא הושלמה. אפשר להתחיל מחדש; לא בוצע תמלול.",
-          );
+        await uploadRecording("mentoring-recordings", run.recording_path!, uploadFile!);
       }
       if (backgroundReady) await enqueueRun(run.id);
       else {

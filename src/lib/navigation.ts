@@ -3,7 +3,7 @@
 export type NavAccess = { business: boolean; mentor: boolean; admin: boolean; performance: boolean }
 
 export type NavIconKey =
-  | 'home' | 'people' | 'leads' | 'trials' | 'review'
+  | 'home' | 'recordings' | 'people' | 'leads' | 'trials' | 'review'
   | 'indicator' | 'course' | 'coupon' | 'expenses' | 'cashflow' | 'treasury'
   | 'meetings' | 'students' | 'cohorts' | 'profiles' | 'coverage' | 'assignments' | 'ai'
 
@@ -23,7 +23,10 @@ export function navAccessFor(profile: { role?: string | null; approved?: boolean
 export function workspaceNav(a: NavAccess): NavGroup[] {
   const groups: NavGroup[] = []
   if (a.business || a.mentor) {
-    groups.push({ id: 'home', label: 'בית', items: [{ to: '/home', label: 'מסך הבית', icon: 'home', mobile: true }] })
+    groups.push({ id: 'home', label: 'בית', items: [
+      { to: '/home', label: 'מסך הבית', icon: 'home', mobile: true },
+      { to: '/recordings', label: 'הקלטות', icon: 'recordings', mobile: true },
+    ] })
   }
   if (a.business) {
     groups.push({
@@ -40,6 +43,7 @@ export function workspaceNav(a: NavAccess): NavGroup[] {
       id: 'finance',
       label: 'ניהול העסק',
       items: [
+        { to: '/business/meetings', label: 'פגישות עסקיות', icon: 'meetings' },
         { to: '/business/customers', label: 'מנויי אינדיקטור', icon: 'indicator' },
         { to: '/business/courses', label: 'מנויי קורס דיגיטלי', icon: 'course' },
         { to: '/business/trial-coupons', label: 'קופוני ניסיון', icon: 'coupon' },

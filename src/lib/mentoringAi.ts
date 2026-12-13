@@ -19,6 +19,7 @@ export type AiRun = {
   meeting_id: string;
   created_at: string;
   filename: string | null;
+  audio_bytes?: number | null;
   recording_path: string | null;
   status:
     | "uploaded"

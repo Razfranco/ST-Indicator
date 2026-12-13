@@ -11,8 +11,8 @@ import { generateMentoringPdf } from "./pdf.js";
 import { prepareTranscriptionAudio, compressionReady } from "./audio.js";
 import { MAX_RECORDING_BYTES, recordingPath } from "./model.js";
 /** מריץ את העובד ברקע אחרי התשובה, עם המשך אוטומטי בהפעלה חדשה כשנגמר התקציב */
-export function backgroundRun(origin) {
-    const task = runPhases({ kick: selfKick(origin) }).catch(() => undefined);
+export function backgroundRun(origin, phase) {
+    const task = runPhases({ kick: selfKick(origin), phase }).catch(() => undefined);
     try {
         waitUntil(task);
     }

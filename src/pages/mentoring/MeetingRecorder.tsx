@@ -11,15 +11,22 @@ export function MeetingRecorder({
   meetingId,
   disabled,
   onRecorded,
+  deferred = false,
+  onActiveChange,
 }: {
   meetingId: string
   disabled: boolean
   onRecorded: (file: File, sessionId: string) => void
+  deferred?: boolean
+  onActiveChange?: (active: boolean) => void
 }) {
   const rec = useMeetingRecorder(meetingId, onRecorded)
   const [source, setSource] = useState<RecorderSource>('mic')
   const [pending, setPending] = useState<RecordingSession[]>([])
   const active = rec.state === 'recording' || rec.state === 'paused' || rec.state === 'finishing'
+  const capturing = active || rec.state === 'starting'
+
+  useEffect(() => { onActiveChange?.(capturing) }, [capturing, onActiveChange])
 
   useEffect(() => {
     if (rec.state !== 'idle') return
@@ -61,7 +68,7 @@ export function MeetingRecorder({
         <Alert key={s.id}>
           <AlertDescription className="flex flex-wrap items-center gap-2">
             <span>נמצאה הקלטה מ־{new Date(s.startedAt).toLocaleString('he-IL')} ששמורה במכשיר ולא הועלתה.</span>
-            <Button type="button" size="sm" disabled={disabled} onClick={() => void recover(s)}>העלאה לעיבוד</Button>
+            <Button type="button" size="sm" disabled={disabled} onClick={() => void recover(s)}>{deferred ? 'בחירה לשיוך' : 'העלאה לעיבוד'}</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => void discard(s)}>מחיקה</Button>
           </AlertDescription>
         </Alert>
@@ -95,7 +102,7 @@ export function MeetingRecorder({
             {rec.state === 'recording' && <Button type="button" variant="outline" onClick={rec.pause}><Pause className="h-4 w-4" /> השהיה</Button>}
             {rec.state === 'paused' && <Button type="button" variant="outline" onClick={rec.resume}><Play className="h-4 w-4" /> המשך</Button>}
             <Button type="button" disabled={rec.state === 'finishing'} onClick={rec.finish}>
-              <Square className="h-4 w-4" /> {rec.state === 'finishing' ? 'מסיים…' : 'סיום ושליחה לעיבוד'}
+              <Square className="h-4 w-4" /> {rec.state === 'finishing' ? 'מסיים…' : deferred ? 'סיום הקלטה' : 'סיום ושליחה לעיבוד'}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">

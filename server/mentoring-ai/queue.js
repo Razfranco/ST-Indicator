@@ -17,16 +17,33 @@ export async function aiWorkerRpc(name, body, fetcher = fetch) {
     }
     return r.status === 204 ? null : r.json();
 }
-export function safeRecordingUrl(url, path) {
+export function safeRecordingUrl(url, path, bucket = 'mentoring-recordings') {
     const base = serverEnv().BUSINESS_SUPABASE_URL;
     try {
         const u = new URL(url), b = new URL(base);
         return u.protocol === 'https:' && u.origin === b.origin && !u.username && !u.password && !u.hash &&
-            u.pathname === '/storage/v1/object/sign/mentoring-recordings/' + path && u.searchParams.has('token');
+            u.pathname === '/storage/v1/object/sign/' + bucket + '/' + path && u.searchParams.has('token');
     }
     catch {
         return false;
     }
+}
+export async function downloadRecording(url, path, audioBytes, bucket) {
+    if (!safeRecordingUrl(url, path, bucket))
+        throw new AiError('audio_invalid');
+    const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30000) });
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new AiError('audio_invalid');
+    }
+    if (Number(response.headers.get('content-length')) > MAX_RECORDING_BYTES) {
+        await response.body?.cancel();
+        throw new AiError('audio_size');
+    }
+    const blob = await response.blob();
+    if (!blob.size || blob.size !== audioBytes || blob.size > MAX_RECORDING_BYTES)
+        throw new AiError('audio_size');
+    return blob;
 }
 /** מקטעים במקביל (עד 4), ניסיון חוזר אחד לכל מקטע שנכשל בתקלה זמנית, חיבור לפי הסדר */
 export async function transcribeParts(key, parts, transcribe = transcribeAudio, concurrency = 4) {
@@ -99,20 +116,9 @@ export async function runBackgroundPhase() {
         let accepted;
         if (run.status === 'transcribing') {
             const path = recordingPath(run.meeting_id, run.id, run.filename);
-            if (path !== run.recording_path || !safeRecordingUrl(claimed.recordingUrl, path))
+            if (path !== run.recording_path)
                 throw new AiError('audio_invalid');
-            const response = await fetch(claimed.recordingUrl, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30000) });
-            if (!response.ok) {
-                await response.body?.cancel();
-                throw new AiError('audio_invalid');
-            }
-            if (Number(response.headers.get('content-length')) > MAX_RECORDING_BYTES) {
-                await response.body?.cancel();
-                throw new AiError('audio_size');
-            }
-            const blob = await response.blob();
-            if (!blob.size || blob.size !== run.audio_bytes || blob.size > MAX_RECORDING_BYTES)
-                throw new AiError('audio_size');
+            const blob = await downloadRecording(claimed.recordingUrl, path, run.audio_bytes);
             const parts = await splitForTranscription(blob, run.filename);
             const text = await transcribeParts(key, parts);
             accepted = await finish({ p_transcript: text });

@@ -8,7 +8,7 @@ export class MentoringError extends Error {
         this.status = status;
     }
 }
-export async function mentoringClient(req, fetcher = fetch, allowNotifications = false) {
+export async function mentoringClient(req, fetcher = fetch, allowNotifications = false, businessOnly = false) {
     const token = req.headers.get("authorization");
     if (!token?.startsWith("Bearer ") || token.length > 8000)
         throw new MentoringError("unauthorized", 401);
@@ -67,7 +67,7 @@ export async function mentoringClient(req, fetcher = fetch, allowNotifications =
     const isAdmin = !!profile?.approved && profile.role === "admin";
     const hasMentoring = isAdmin || !!profile?.mentor_access;
     const hasNotifications = !!profile && (profile.approved || profile.mentor_access || profile.business_access);
-    if (allowNotifications ? !hasNotifications : !hasMentoring)
+    if (businessOnly ? !profile?.business_access : allowNotifications ? !hasNotifications : !hasMentoring)
         throw new MentoringError("unauthorized", 401);
     async function meeting(id) {
         const rows = await db("mentorship_meetings?id=eq." +
@@ -83,8 +83,8 @@ export async function mentoringClient(req, fetcher = fetch, allowNotifications =
         meeting,
         userId: user.id,
         isAdmin,
-        signRecording: async (path) => {
-            const response = await fetcher(base + '/storage/v1/object/sign/mentoring-recordings/' + path.split('/').map(encodeURIComponent).join('/'), {
+        signRecording: async (path, bucket = 'mentoring-recordings') => {
+            const response = await fetcher(base + '/storage/v1/object/sign/' + bucket + '/' + path.split('/').map(encodeURIComponent).join('/'), {
                 method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ expiresIn: 86400 }), signal: AbortSignal.timeout(15000), cache: 'no-store',
             });
@@ -94,7 +94,7 @@ export async function mentoringClient(req, fetcher = fetch, allowNotifications =
             const url = new URL(data.signedURL, base + '/storage/v1');
             // Storage returns /object/sign/... relative to /storage/v1.
             const signed = data.signedURL.startsWith('/object/') ? base + '/storage/v1' + data.signedURL : url.toString();
-            if (!signed.startsWith(base + '/storage/v1/object/sign/mentoring-recordings/' + path + '?token='))
+            if (!signed.startsWith(base + '/storage/v1/object/sign/' + bucket + '/' + path + '?token='))
                 throw new MentoringError('audio_invalid', 422);
             return signed;
         },

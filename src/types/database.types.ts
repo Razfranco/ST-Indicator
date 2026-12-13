@@ -1,5 +1,6 @@
 import type { Person, PersonLink, PersonMatchSuggestion, CourseCohort, CourseEnrollment, CourseSession, SessionAttendance } from './people.types'
 import type { AiRun, AiSettings, StudentProfile, TranscriptVersion, SummaryReview } from '../lib/mentoringAi'
+import type { BusinessRecording } from '../lib/recordings'
 import type {
   AdditionalExpense,
   AdditionalExpenseInsert,
@@ -195,6 +196,12 @@ export type Database = {
       mentoring_student_profiles: { Row: StudentProfile; Insert: never; Update: never; Relationships: [] }
       meeting_transcript_versions: { Row: TranscriptVersion; Insert: never; Update: never; Relationships: [] }
       meeting_summary_reviews: { Row: SummaryReview; Insert: never; Update: never; Relationships: [] }
+      business_meeting_recordings: {
+        Row: BusinessRecording
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       meeting_ai_runs: {
         Row: AiRun
         Insert: never
@@ -216,6 +223,10 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      create_business_recording: {
+        Args: { p_id: string; p_title: string; p_purpose: string; p_focus: string; p_extension: string; p_bytes: number; p_consent: boolean }
+        Returns: string
+      }
       confirm_person_link: { Args: { p_link: string }; Returns: undefined }
       reject_person_link: { Args: { p_link: string }; Returns: string }
       link_person_manually: { Args: { p_type: string; p_id: string; p_person: string }; Returns: undefined }

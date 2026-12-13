@@ -64,6 +64,8 @@ const AssignmentsPage = lazy(() =>
   import('./pages/mentoring/AssignmentsPage').then((m) => ({ default: m.AssignmentsPage })),
 )
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
+const RecordingsPage = lazy(() => import('./pages/RecordingsPage').then(m => ({ default: m.RecordingsPage })))
+const BusinessMeetingsPage = lazy(() => import('./pages/business/BusinessMeetingsPage').then(m => ({ default: m.BusinessMeetingsPage })))
 const CoverageReportPage = lazy(() =>
   import('./pages/mentoring/CoverageReportPage').then((m) => ({ default: m.CoverageReportPage })),
 )
@@ -97,6 +99,15 @@ function HomeRoute() {
       </Suspense>
     </AppShell>
   )
+}
+
+function RecordingsRoute() {
+  const { profile, user } = useAuth()
+  const access = navAccessFor(profile)
+  if (!user || (!access.business && !access.mentor)) return <Navigate to="/" replace />
+  return <AppShell><Suspense fallback={<PageFallback />}>
+    <RecordingsPage key={user.id} userId={user.id} access={access} />
+  </Suspense></AppShell>
 }
 
 const performanceBaseNavItems: NavItem[] = [
@@ -174,6 +185,7 @@ function App() {
           />
           <Route path="/settings" element={<ProtectedRoute><SettingsShell><Suspense fallback={<PageFallback />}><h2 className="mb-4 text-2xl font-semibold">הגדרות</h2><NotificationSettingsPage /></Suspense></SettingsShell></ProtectedRoute>} />
           <Route path="/home" element={<ProtectedRoute><HomeRoute /></ProtectedRoute>} />
+          <Route path="/recordings" element={<ProtectedRoute><RecordingsRoute /></ProtectedRoute>} />
           <Route path="/performance" element={performancePage(<TradeListPage />)} />
           <Route path="/performance/new" element={performancePage(<TradeFormPage />)} />
           <Route path="/performance/edit/:id" element={performancePage(<TradeFormPage />)} />
@@ -208,6 +220,8 @@ function App() {
             }
           />
           <Route path="/business" element={<Navigate to="/business/customers" replace />} />
+          <Route path="/business/meetings" element={businessPage(<BusinessMeetingsPage />)} />
+          <Route path="/business/meetings/:id" element={businessPage(<BusinessMeetingsPage />)} />
           <Route path="/business/notifications" element={<ProtectedRoute><Navigate to="/settings" replace /></ProtectedRoute>} />
           <Route path="/business/people" element={businessPage(<PeoplePage />)} />
           <Route path="/business/people/review" element={businessPage(<LinkReviewPage />)} />
