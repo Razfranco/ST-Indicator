@@ -422,7 +422,7 @@ export function CustomerFormPage() {
 
         {isEditing && form.status === 'active' && !isExpired && (
           <Alert className="flex items-start gap-3">
-            <Snowflake className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+            <Snowflake className="mt-0.5 h-5 w-5 shrink-0 text-info" />
             <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
               <AlertDescription>
                 הקפאת מנוי שומרת את {daysLeft} הימים שנותרו, ומחדשת אותם מהתאריך שבו תשחרר/י את ההקפאה.
@@ -435,10 +435,10 @@ export function CustomerFormPage() {
         )}
 
         {isEditing && isFrozen && (
-          <Alert className="flex items-start gap-3 border-sky-300 bg-sky-50">
-            <Snowflake className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+          <Alert className="flex items-start gap-3 border-info/40 bg-info-subtle">
+            <Snowflake className="mt-0.5 h-5 w-5 shrink-0 text-info" />
             <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
-              <AlertDescription className="text-sky-800">
+              <AlertDescription className="text-info">
                 המנוי מוקפא {form.frozen_at ? `מתאריך ${form.frozen_at}` : ''} עם {form.frozen_remaining_days} ימים
                 שמורים. בשחרור, תאריך סיום המנוי יעודכן ל-{dateInNDays(form.frozen_remaining_days ?? 0)}.
               </AlertDescription>
@@ -500,8 +500,8 @@ export function CustomerFormPage() {
                         ? s === 'active'
                           ? 'bg-primary text-primary-foreground'
                           : s === 'paused'
-                            ? 'bg-amber-600 text-white'
-                            : 'bg-destructive text-white'
+                            ? 'bg-warning text-card'
+                            : 'bg-negative text-card'
                         : 'text-muted-foreground'
                     }`}
                   >

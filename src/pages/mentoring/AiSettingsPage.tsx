@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/page/PageHeader'
 import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabaseClient";
@@ -125,7 +126,7 @@ export function AiSettingsPage() {
   }
   return (
     <div className="space-y-5">
-      <h2 className="text-xl font-semibold">הנחיות סיכום</h2>
+      <PageHeader title="הנחיות סיכום" />
       <p className="text-sm text-muted-foreground">
         הגדר את המבנה, סגנון הכתיבה וכללי הסיכום. ניתן לייבא את קובץ ההנחיות
         והדוגמאות מהמודל שמכיר את דרך העבודה שלך. כל גרסה שומרת עותק של ההנחיות

@@ -413,7 +413,7 @@ export function MeetingFormPage() {
                   type="button"
                   variant={active ? 'default' : 'outline'}
                   onClick={() => update('status', s)}
-                  className={active && negative ? 'bg-destructive text-white hover:bg-destructive/90' : ''}
+                  className={active && negative ? 'bg-negative text-card hover:bg-negative/90' : ''}
                 >
                   {statusLabel[s]}
                 </Button>

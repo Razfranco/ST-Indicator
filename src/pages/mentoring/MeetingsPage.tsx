@@ -1,13 +1,14 @@
 import { archiveMeetings } from '../../lib/mentoringNotifications'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Calendar as CalendarIcon, CalendarX, List as ListIcon, Plus } from 'lucide-react'
+import { Calendar as CalendarIcon, CalendarX, List as ListIcon, Plus, Archive, Undo2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useMentorshipMeetings } from '../../lib/useMentorshipMeetings'
 import { useMeetingTranscripts } from '../../lib/useMeetingTranscripts'
 import { useStudents } from '../../lib/useStudents'
 import { useProfiles } from '../../lib/useProfiles'
-import { FilterField, filterInputClass, SortHeader, CardField } from '../../components/BusinessFormControls'
+import { SortHeader, CardField } from '../../components/BusinessFormControls'
+import { FilterBar, FilterInput, FilterSelect } from '../../components/page/FilterBar'
 import type { SortDir } from '../../components/BusinessFormControls'
 import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
@@ -31,6 +32,7 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import type { MeetingChannel, MeetingStatus } from '../../types/mentorship.types'
+import { PageHeader } from '../../components/page/PageHeader'
 
 const CHANNELS: MeetingChannel[] = ['whatsapp', 'google_meet', 'other']
 const channelLabel: Record<MeetingChannel, string> = {
@@ -47,10 +49,10 @@ const statusLabel: Record<MeetingStatus, string> = {
   no_show: 'לא הגיע',
 }
 const statusClass: Record<MeetingStatus, string> = {
-  scheduled: 'bg-sky-100 text-sky-800',
+  scheduled: 'bg-info-subtle text-info',
   completed: 'bg-primary/10 text-primary',
   cancelled: 'bg-destructive/10 text-destructive',
-  no_show: 'bg-amber-100 text-amber-800',
+  no_show: 'bg-warning-subtle text-warning',
 }
 
 const MONTH_LABELS = [
@@ -279,15 +281,17 @@ export function MeetingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-heading text-xl font-semibold">פגישות ({sorted.length})</h2>
-        <Button render={<Link to="/mentoring/meetings/new" />}>
-          <Plus className="h-4 w-4" /> פגישה חדשה
-        </Button>
-      </div>
-
-      <div className="flex gap-2"><Button variant="outline" onClick={() => { setShowArchived(v => !v); setSelectedIds(new Set()) }}>{showArchived ? 'חזרה לפגישות ביומן' : 'פגישות שנמחקו / שחזור'}</Button></div>
-      {showArchived && <p className="text-sm text-muted-foreground">הפגישות האלה הוסרו מהיומן. ההקלטות והסיכומים נשמרו בארכיון, וניתן לשחזר את הפגישה.</p>}
+      <PageHeader
+        title={showArchived ? 'פגישות שנמחקו' : 'פגישות'}
+        count={sorted.length}
+        description={showArchived ? 'הפגישות האלה הוסרו מהיומן. ההקלטות והסיכומים נשמרו בארכיון, וניתן לשחזר את הפגישה.' : 'יומן פגישות הליווי, הקלטות וסיכומים.'}
+        actions={<>
+          <Button variant="ghost" size="lg" onClick={() => { setShowArchived(v => !v); setSelectedIds(new Set()) }}>
+            {showArchived ? <><Undo2 />חזרה ליומן</> : <><Archive />שנמחקו / שחזור</>}
+          </Button>
+          <Button size="lg" render={<Link to="/mentoring/meetings/new" />}><Plus />פגישה חדשה</Button>
+        </>}
+      />
       {error && (
         <Alert variant="destructive">
           <AlertDescription className="text-destructive">{error}</AlertDescription>
@@ -305,61 +309,18 @@ export function MeetingsPage() {
         </TabsList>
       </Tabs>
 
-      <Card className="grid grid-cols-2 gap-3 p-3 shadow-sm sm:grid-cols-5">
-        <FilterField label="תלמיד">
-          <select value={studentFilter} onChange={(e) => setStudentFilter(e.target.value)} className={filterInputClass}>
-            <option value="">הכל</option>
-            {studentOptions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.display_name}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label="סטטוס">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as MeetingStatus | '')}
-            className={filterInputClass}
-          >
-            <option value="">הכל</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel[s]}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label="ערוץ">
-          <select
-            value={channelFilter}
-            onChange={(e) => setChannelFilter(e.target.value as MeetingChannel | '')}
-            className={filterInputClass}
-          >
-            <option value="">הכל</option>
-            {CHANNELS.map((c) => (
-              <option key={c} value={c}>
-                {channelLabel[c]}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        {view === 'list' && (
-          <>
-            <FilterField label="מתאריך">
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className={filterInputClass}
-              />
-            </FilterField>
-            <FilterField label="עד תאריך">
-              <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={filterInputClass} />
-            </FilterField>
-          </>
-        )}
-      </Card>
+      <FilterBar
+        active={[studentFilter, statusFilter, channelFilter, view === 'list' ? fromDate : '', view === 'list' ? toDate : ''].filter(Boolean).length}
+        onClear={() => { setStudentFilter(''); setStatusFilter(''); setChannelFilter(''); setFromDate(''); setToDate('') }}
+      >
+        <FilterSelect label="תלמיד" value={studentFilter} onChange={setStudentFilter} options={studentOptions.map((s) => ({ value: s.id, label: s.display_name }))} />
+        <FilterSelect label="סטטוס" value={statusFilter} onChange={(v) => setStatusFilter(v as MeetingStatus | '')} options={STATUSES.map((s) => ({ value: s, label: statusLabel[s] }))} />
+        <FilterSelect label="ערוץ" value={channelFilter} onChange={(v) => setChannelFilter(v as MeetingChannel | '')} options={CHANNELS.map((c) => ({ value: c, label: channelLabel[c] }))} />
+        {view === 'list' && <>
+          <FilterInput type="date" label="מתאריך" value={fromDate} onChange={setFromDate} />
+          <FilterInput type="date" label="עד" value={toDate} onChange={setToDate} />
+        </>}
+      </FilterBar>
 
       {loading ? (
         <div className="flex flex-col gap-2">
@@ -378,7 +339,7 @@ export function MeetingsPage() {
               </Button>
             </div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> פגישה שהתקיימה בלי תמליל מצורף
+              <span className="h-1.5 w-1.5 rounded-full bg-negative" /> פגישה שהתקיימה בלי תמליל מצורף
             </div>
           </div>
 
@@ -410,7 +371,7 @@ export function MeetingsPage() {
                   {cell.meetings.slice(0, 3).map((m) => (
                     <div key={m.id} className={`flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-medium ${statusClass[m.status]}`}>
                       <Link to={`/mentoring/meetings/${m.id}/edit`} className="flex min-w-0 flex-1 items-center gap-1" title={`${formatTime(m.starts_at)} · ${studentById.get(m.student_id)?.display_name ?? ''}`}>
-                        {missingTranscript(m) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />}
+                        {missingTranscript(m) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-negative" />}
                         <span dir="ltr" className="shrink-0">{formatTime(m.starts_at)}</span><span className="truncate">{studentById.get(m.student_id)?.display_name ?? '—'}</span>
                       </Link>
                       <button type="button" className="shrink-0 rounded px-1 py-1 underline" aria-label={`${showArchived ? 'שחזור' : 'מחיקת פגישה'}: ${studentById.get(m.student_id)?.display_name ?? ''}, ${formatTime(m.starts_at)}`} disabled={deletingId === m.id || restoringId === m.id} onClick={() => showArchived ? void restore(m.id) : setConfirmDeleteId(m.id)}>{showArchived ? 'שחזור' : 'מחיקה'}</button>
@@ -453,7 +414,7 @@ export function MeetingsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 font-medium text-foreground">
                     <Checkbox checked={selectedIds.has(m.id)} onCheckedChange={() => toggleSelect(m.id)} />
-                    {missingTranscript(m) && <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />}
+                    {missingTranscript(m) && <span className="h-2 w-2 shrink-0 rounded-full bg-negative" />}
                     {studentById.get(m.student_id)?.display_name ?? 'תלמיד לא ידוע'}
                   </span>
                   <Badge variant="outline" className={`border-transparent ${statusClass[m.status]}`}>
@@ -516,7 +477,7 @@ export function MeetingsPage() {
                       </TableCell>
                       <TableCell className="font-medium text-foreground">
                         <span className="flex items-center gap-1.5">
-                          {missingTranscript(m) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />}
+                          {missingTranscript(m) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-negative" />}
                           {studentById.get(m.student_id)?.display_name ?? 'תלמיד לא ידוע'}
                         </span>
                       </TableCell>

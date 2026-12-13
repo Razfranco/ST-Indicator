@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Users } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ChevronLeft, Link2, Users } from 'lucide-react'
 import { usePeopleDirectory, useWebsiteLinkSync, sourceLabel } from '../../lib/usePeople'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { personPhoneKey } from '../../lib/personKeys'
@@ -10,8 +10,11 @@ import { Alert, AlertDescription } from '../../components/ui/alert'
 import { Skeleton } from '../../components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { EmptyState } from '../../components/EmptyState'
-import { FilterField, filterInputClass } from '../../components/BusinessFormControls'
+import { Button } from '../../components/ui/button'
+import { PageHeader } from '../../components/page/PageHeader'
+import { FilterBar, FilterSearch, FilterSelect } from '../../components/page/FilterBar'
 import type { PersonLink } from '../../types/people.types'
+import { isRowOpenClick } from '../../lib/rowClick'
 
 const SOURCE_ORDER: PersonLink['source_type'][] = ['customer', 'website_order', 'student', 'website_trial', 'lead', 'crm_lead']
 
@@ -44,43 +47,49 @@ export function PeoplePage() {
     })
   }, [people, linksByPerson, query, source])
 
+  const navigate = useNavigate()
+  const activeFilters = [query, source].filter(Boolean).length
+
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-heading text-xl font-semibold">אנשים ({rows.length})</h2>
-        {pendingReview > 0 && (
-          <Link to="/business/people/review" className="rounded-full bg-orange-100 px-3 py-1 text-sm font-medium text-orange-800">
-            {pendingReview} שיוכים לבדיקה
-          </Link>
+      <PageHeader
+        title="אנשים"
+        count={people.length}
+        description="כל אדם פעם אחת — עם הלידים, המנויים, הרכישות והקורסים שלו."
+        actions={pendingReview > 0 && (
+          <Button variant="outline" size="lg" render={<Link to="/business/people/review" />}>
+            <Link2 />שיוכים לבדיקה
+            <span className="rounded-full bg-warning-subtle px-1.5 text-xs font-semibold text-warning tabular-nums">{pendingReview}</span>
+          </Button>
         )}
-      </div>
+      />
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-      <Card className="grid grid-cols-1 gap-3 p-3 shadow-sm sm:grid-cols-2">
-        <FilterField label="חיפוש לפי שם, טלפון או מייל">
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} className={filterInputClass} />
-        </FilterField>
-        <FilterField label="מקור">
-          <select value={source} onChange={e => setSource(e.target.value as PersonLink['source_type'] | '')} className={filterInputClass}>
-            <option value="">הכל</option>
-            {SOURCE_ORDER.map(s => <option key={s} value={s}>{sourceLabel[s]}</option>)}
-          </select>
-        </FilterField>
-      </Card>
+      <FilterBar active={activeFilters} onClear={() => { setQuery(''); setSource('') }} summary={activeFilters ? `מוצגים ${rows.length} מתוך ${people.length}` : undefined}>
+        <FilterSearch value={query} onChange={setQuery} placeholder="חיפוש שם, טלפון או מייל" className="sm:w-80" />
+        <FilterSelect label="מקור" value={source} onChange={(v) => setSource(v as PersonLink['source_type'] | '')} options={SOURCE_ORDER.map((s) => ({ value: s, label: sourceLabel[s] }))} />
+      </FilterBar>
 
       {loading ? (
-        <div className="flex flex-col gap-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>
+        <div className="flex flex-col gap-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}</div>
       ) : rows.length === 0 ? (
-        <EmptyState icon={Users} title="אין אנשים להצגה" description={people.length ? 'נסו לשנות את החיפוש.' : 'אחרי הרצת מיגרציה 0030 והשיוך הראשוני, כל הלידים, הלקוחות והתלמידים יופיעו כאן.'} />
+        <EmptyState
+          icon={Users}
+          title={people.length ? 'לא נמצאו אנשים' : 'אין אנשים עדיין'}
+          description={people.length ? 'נסו לשנות את החיפוש או המקור.' : 'אחרי השיוך הראשוני, כל הלידים, הלקוחות והתלמידים יופיעו כאן.'}
+          action={activeFilters ? <Button variant="outline" onClick={() => { setQuery(''); setSource('') }}>נקה סינון</Button> : undefined}
+        />
       ) : (
-        <Card className="overflow-x-auto p-0 shadow-sm">
-          <Table className="min-w-[640px]">
-            <TableHeader className="bg-muted">
-              <TableRow>
+        <Card className="overflow-hidden p-0 shadow-xs">
+          <Table>
+            <TableHeader className="bg-muted/60">
+              <TableRow className="hover:bg-transparent">
                 <TableHead>שם</TableHead>
-                <TableHead>טלפון</TableHead>
-                <TableHead>רשומות</TableHead>
+                <TableHead className="hidden sm:table-cell">טלפון</TableHead>
+                <TableHead className="hidden md:table-cell">מייל</TableHead>
+                <TableHead className="hidden sm:table-cell">רשומות</TableHead>
+                <TableHead className="w-8"><span className="sr-only">פתיחה</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -90,13 +99,20 @@ export function PeoplePage() {
                 const counts = SOURCE_ORDER.map(s => [s, own.filter(l => l.source_type === s).length] as const).filter(([, n]) => n)
                 const needsReview = own.some(l => l.method === 'auto' && !l.reviewed_at)
                 return (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-medium">
-                      <Link to={'/business/people/' + p.id} className="hover:underline">{p.full_name}</Link>
-                      {needsReview && <Badge variant="outline" className="ms-2 border-transparent bg-orange-100 text-orange-800">לבדיקה</Badge>}
-                    </TableCell>
-                    <TableCell dir="ltr" className="text-muted-foreground">{phones.join(' · ') || '—'}</TableCell>
+                  <TableRow key={p.id} className="cursor-pointer" onClick={(e) => { if (isRowOpenClick(e)) navigate('/business/people/' + p.id) }}>
                     <TableCell>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(p.full_name)}</span>
+                        <div className="flex min-w-0 flex-col">
+                          <Link to={'/business/people/' + p.id} className="truncate font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{p.full_name}</Link>
+                          <span className="text-xs text-muted-foreground sm:hidden" dir="ltr" style={{ textAlign: 'right' }}>{phones[0] ?? ''}</span>
+                        </div>
+                        {needsReview && <Badge variant="outline" className="border-transparent bg-warning-subtle text-warning">לבדיקה</Badge>}
+                      </div>
+                    </TableCell>
+                    <TableCell dir="ltr" className="hidden text-muted-foreground sm:table-cell" style={{ textAlign: 'right' }}>{phones.join(' · ') || '—'}</TableCell>
+                    <TableCell className="hidden max-w-56 truncate text-muted-foreground md:table-cell">{p.email ?? '—'}</TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <div className="flex flex-wrap gap-1">
                         {counts.map(([s, n]) => (
                           <Badge key={s} variant="outline" className="border-transparent bg-muted text-muted-foreground">
@@ -105,6 +121,7 @@ export function PeoplePage() {
                         ))}
                       </div>
                     </TableCell>
+                    <TableCell className="text-muted-foreground"><ChevronLeft className="h-4 w-4" /></TableCell>
                   </TableRow>
                 )
               })}
@@ -114,4 +131,9 @@ export function PeoplePage() {
       )}
     </div>
   )
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')) || '?'
 }

@@ -1,3 +1,4 @@
+import { PageHeader } from '../../components/page/PageHeader'
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
@@ -84,12 +85,10 @@ export function StudentProfilesPage() {
   }
   return (
     <div className="space-y-5">
-      <h2 className="text-xl font-semibold">פרופילי ליווי וארכיון מפגשים</h2>
-      <p className="text-sm text-muted-foreground">
-        תצפיות לאורך זמן מסיכומים שנבדקו בלבד, עם ציטוטי מקור. זו תמונת ליווי
-        למסחר ולא אבחון פסיכולוגי. ביצועים המוזכרים בשיחה הם דיווחים ואינם אימות
-        מול חשבון המסחר. מוצגות רק פגישות שיש לך הרשאה לצפות בהן.
-      </p>
+      <PageHeader
+        title="פרופילי ליווי וארכיון"
+        description="תצפיות לאורך זמן מסיכומים שנבדקו בלבד, עם ציטוטי מקור. זו תמונת ליווי למסחר ולא אבחון פסיכולוגי. ביצועים המוזכרים בשיחה הם דיווחים ואינם אימות מול חשבון המסחר. מוצגות רק פגישות שיש לך הרשאה לצפות בהן."
+      />
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -119,7 +118,7 @@ export function StudentProfilesPage() {
             מבוסס על {current.source_runs.length} פגישות
           </p>
           {!current.reviewed_at && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+            <p className="rounded-md border border-warning/40 bg-warning-subtle p-3 text-sm">
               תצפיות חדשות ממתינות לבדיקת מנטור. בדוק את המקורות לפני הסקת
               מסקנות.
             </p>

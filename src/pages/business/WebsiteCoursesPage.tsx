@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
+import { PageHeader } from '../../components/page/PageHeader'
 export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { coupons?: boolean; orderDetails?: boolean }) {
   const { orders, trials, error, loading, asOf, refresh } =
       useWebsitePurchases(),
@@ -29,18 +30,11 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
       )
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold">
-        {orderDetails ? 'פרטי רכישה מהאתר' : selected
-          ? 'פרופיל רוכש קורס: ' + selected.full_name
-          : coupons
-            ? 'קופוני ניסיון אינדיקטור'
-            : 'מנויי קורס'}{' '}
-        {!orderDetails && !selected && `(${people.length})`}
-      </h2>
-      {!orderDetails && <p className="text-sm text-muted-foreground">
-        רכישות שאומתו באתר מסונכרנות אוטומטית. הקופון אישי וחד־פעמי; 30 ימי
-        הניסיון מתחילים במימוש.
-      </p>}
+      <PageHeader
+        title={orderDetails ? 'פרטי רכישה מהאתר' : selected ? 'פרופיל רוכש קורס: ' + selected.full_name : coupons ? 'קופוני ניסיון אינדיקטור' : 'מנויי קורס דיגיטלי'}
+        count={!orderDetails && !selected ? people.length : undefined}
+        description={!orderDetails ? 'רכישות שאומתו באתר מסונכרנות אוטומטית. הקופון אישי וחד־פעמי; 30 ימי הניסיון מתחילים במימוש.' : undefined}
+      />
       {error && (
         <p role="alert" className="text-destructive">
           {error}

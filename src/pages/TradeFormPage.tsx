@@ -293,7 +293,7 @@ export function TradeFormPage() {
                     form.direction === d
                       ? d === 'Long'
                         ? 'bg-primary text-primary-foreground'
-                        : 'bg-destructive text-white'
+                        : 'bg-negative text-card'
                       : 'text-muted-foreground'
                   }`}
                 >
@@ -405,9 +405,9 @@ export function TradeFormPage() {
               className={`rounded-lg py-2.5 text-sm font-semibold transition ${
                 form.result === r
                   ? r === 'SL'
-                    ? 'bg-destructive text-white'
+                    ? 'bg-negative text-card'
                     : r === 'BE'
-                      ? 'bg-muted-foreground text-white'
+                      ? 'bg-muted-foreground text-card'
                       : 'bg-primary text-primary-foreground'
                   : 'border border-border text-muted-foreground'
               }`}
@@ -452,7 +452,7 @@ export function TradeFormPage() {
             <button
               type="button"
               onClick={() => update('screenshot_url', '')}
-              className="absolute -right-2 -top-2 rounded-full bg-destructive p-1 text-white shadow hover:bg-destructive/90"
+              className="absolute -right-2 -top-2 rounded-full bg-negative p-1 text-card shadow hover:bg-negative/90"
               aria-label="הסרת תמונה"
             >
               <X className="h-3.5 w-3.5" strokeWidth={3} />

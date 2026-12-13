@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from '../../compon
 import { toast } from '../../components/ui/toast'
 import { EmptyState } from '../../components/EmptyState'
 import { Modal } from '../../components/Modal'
+import { PageHeader } from '../../components/page/PageHeader'
 
 function todayDateInput(): string {
   const d = new Date()
@@ -114,7 +115,7 @@ export function AssignmentsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="font-heading text-xl font-semibold">שיוכי מנטורים</h2>
+      <PageHeader title="שיוכי מנטורים" description="איזה מנטור מלווה כל תלמיד, והעברת תלמיד בין מנטורים עם כל ההיסטוריה." />
 
       {error && (
         <Alert variant="destructive">

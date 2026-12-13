@@ -207,7 +207,7 @@ function BusinessNotificationsBell({ userId }: { userId: string }) {
       >
         <Bell className="h-5 w-5" />
         {count > 0 && (
-          <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-white">
+          <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-card">
             {count}
           </span>
         )}

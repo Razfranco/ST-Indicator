@@ -4,6 +4,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { ArrowLeftRight, BarChart3, FileText, List, Plus, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Button } from './ui/button'
+import { useForceLight } from '../lib/theme'
 
 export interface NavItem {
   to: string
@@ -13,6 +14,7 @@ export interface NavItem {
 
 export function Layout({ children, navItems }: { children: ReactNode; navItems: NavItem[] }) {
   const { signOut, user } = useAuth()
+  useForceLight()
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">

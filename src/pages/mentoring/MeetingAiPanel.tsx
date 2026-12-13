@@ -414,7 +414,7 @@ export function MeetingAiPanel({
                 </div>
               )}
               {selected.summary && selected.summary.review_notes.length > 0 && (
-                <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+                <div className="rounded-md border border-warning/40 bg-warning-subtle p-3 text-sm">
                   <p className="font-semibold">
                     הערות פנימיות למנטור — אינן נכללות במסמך לתלמיד
                   </p>

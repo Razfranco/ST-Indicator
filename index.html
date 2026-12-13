@@ -12,6 +12,13 @@
     <meta name="apple-mobile-web-app-title" content="ST Indicator" />
     <meta name="description" content="מעקב ביצועים של אינדיקטור מסחר יומי" />
     <title>ST Indicator</title>
+    <script>
+      // מראה בהיר/כהה לפני הטעינה — בלי הבהוב (src/lib/theme.ts)
+      try {
+        var t = localStorage.getItem('st.theme');
+        if (t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-background text-foreground">
     <div id="root"></div>

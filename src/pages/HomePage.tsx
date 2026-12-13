@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, CircleAlert, Link2, Users } from 'lucide-react'
@@ -9,6 +8,7 @@ import { useMentorshipMeetings } from '../lib/useMentorshipMeetings'
 import { useStudents } from '../lib/useStudents'
 import { getEffectiveStatus } from '../lib/businessStats'
 import { Skeleton } from '../components/ui/skeleton'
+import { KpiTile } from '../components/page/KpiTile'
 
 function greeting(now = new Date()) {
   const h = now.getHours()
@@ -16,35 +16,6 @@ function greeting(now = new Date()) {
   if (h < 17) return 'צהריים טובים'
   if (h < 21) return 'ערב טוב'
   return 'לילה טוב'
-}
-
-function KpiTile({ label, value, hint, to, icon, tone = 'neutral', loading }: {
-  label: string
-  value: number
-  hint?: string
-  to: string
-  icon: ReactNode
-  tone?: 'neutral' | 'alert' | 'positive'
-  loading?: boolean
-}) {
-  const toneClass = tone === 'alert' && value > 0 ? 'text-destructive' : tone === 'positive' ? 'text-primary' : 'text-foreground'
-  return (
-    <Link
-      to={to}
-      className="group flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
-    >
-      <div className="flex items-center justify-between text-muted-foreground">
-        <span className="text-xs font-medium tracking-wide">{label}</span>
-        <span className="rounded-md bg-muted p-1.5 text-muted-foreground transition group-hover:bg-primary/10 group-hover:text-primary">{icon}</span>
-      </div>
-      {loading ? (
-        <Skeleton className="h-8 w-16" />
-      ) : (
-        <span className={`font-heading text-3xl font-semibold tabular-nums ${toneClass}`}>{value}</span>
-      )}
-      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-    </Link>
-  )
 }
 
 type Task = { key: string; label: string; detail: string; to: string; urgent: boolean }

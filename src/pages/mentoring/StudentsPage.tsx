@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { GraduationCap } from 'lucide-react'
+import { GraduationCap, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../context/AuthContext'
 import { useStudents } from '../../lib/useStudents'
 import { useCustomers } from '../../lib/useCustomers'
 import { Modal } from '../../components/Modal'
-import { Field, inputClass, FilterField, filterInputClass } from '../../components/BusinessFormControls'
+import { Field, inputClass } from '../../components/BusinessFormControls'
+import { FilterBar, FilterSearch, FilterSelect } from '../../components/page/FilterBar'
 import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
@@ -28,12 +29,13 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import type { Student, StudentStatus } from '../../types/mentorship.types'
+import { PageHeader } from '../../components/page/PageHeader'
 
 const STATUSES: StudentStatus[] = ['active', 'paused', 'ended']
 const statusLabel: Record<StudentStatus, string> = { active: 'פעיל', paused: 'מושהה', ended: 'הסתיים' }
 const statusClass: Record<StudentStatus, string> = {
   active: 'bg-primary/10 text-primary',
-  paused: 'bg-amber-100 text-amber-800',
+  paused: 'bg-warning-subtle text-warning',
   ended: 'bg-muted text-muted-foreground',
 }
 
@@ -194,10 +196,12 @@ export function StudentsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <h2 className="font-heading text-xl font-semibold">תלמידים ({filtered.length})</h2>
-        {isAdmin && <Button onClick={openCreate}>+ תלמיד חדש</Button>}
-      </div>
+      <PageHeader
+        title="תלמידים"
+        count={filtered.length}
+        description="תלמידי הליווי, המנטור של כל אחד והסטטוס שלו."
+        actions={isAdmin && <Button size="lg" onClick={openCreate}><Plus />תלמיד חדש</Button>}
+      />
 
       {error && (
         <Alert variant="destructive">
@@ -205,30 +209,10 @@ export function StudentsPage() {
         </Alert>
       )}
 
-      <Card className="grid grid-cols-2 gap-3 p-3 shadow-sm sm:grid-cols-3">
-        <FilterField label="שם">
-          <input
-            type="text"
-            value={nameFilter}
-            onChange={(e) => setNameFilter(e.target.value)}
-            className={filterInputClass}
-          />
-        </FilterField>
-        <FilterField label="סטטוס">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StudentStatus | '')}
-            className={filterInputClass}
-          >
-            <option value="">הכל</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel[s]}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-      </Card>
+      <FilterBar active={[nameFilter, statusFilter].filter(Boolean).length} onClear={() => { setNameFilter(''); setStatusFilter('') }}>
+        <FilterSearch value={nameFilter} onChange={setNameFilter} placeholder="חיפוש תלמיד" />
+        <FilterSelect label="סטטוס" value={statusFilter} onChange={(v) => setStatusFilter(v as StudentStatus | '')} options={STATUSES.map((s) => ({ value: s, label: statusLabel[s] }))} />
+      </FilterBar>
 
       {loading ? (
         <div className="flex flex-col gap-2">

@@ -8,7 +8,10 @@ import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { addWebsiteIncome, websiteReceipts } from '../../lib/websiteCashflow'
 import { computeYearCashflow, countFixedExpenseOccurrences, monthKeyOf } from '../../lib/businessStats'
 import { formatILS } from '../../lib/format'
-import { StatTile } from '../../components/StatTile'
+import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
+import { PageHeader } from '../../components/page/PageHeader'
+import { KpiGrid, KpiTile } from '../../components/page/KpiTile'
+import { Skeleton } from '../../components/ui/skeleton'
 import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
@@ -83,9 +86,16 @@ export function CashflowPage() {
   )
 
   const maxAbsNet = useMemo(() => Math.max(1, ...months.map((m) => Math.abs(m.net))), [months])
+  const yearNet = useMemo(() => months.reduce((sum, m) => sum + m.net, 0), [months])
 
   if (loading) {
-    return <p className="py-10 text-center text-muted-foreground">טוען נתוני תזרים...</p>
+    return (
+      <div className="flex flex-col gap-5">
+        <Skeleton className="h-9 w-40" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
+        <Skeleton className="h-56 w-full rounded-xl" />
+      </div>
+    )
   }
 
   if (error) {
@@ -98,99 +108,79 @@ export function CashflowPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="font-heading text-xl font-semibold">תזרים מזומנים</h2>
+      <PageHeader
+        title="תזרים"
+        description="הכנסות מחיובים ומרכישות האתר (ללא מע״מ), פחות עלויות מסלול והוצאות."
+        actions={
+          <div className="inline-flex items-center rounded-lg border border-border bg-card shadow-xs">
+            <Button variant="ghost" size="icon" aria-label="השנה הקודמת" onClick={() => setYear((y) => y - 1)}><ChevronRight /></Button>
+            <span className="min-w-16 text-center text-sm font-semibold tabular-nums">{year}</span>
+            <Button variant="ghost" size="icon" aria-label="השנה הבאה" onClick={() => setYear((y) => y + 1)}><ChevronLeft /></Button>
+          </div>
+        }
+      />
       {websiteError && (
         <Alert variant="destructive">
-          <AlertDescription className="text-destructive">
+          <AlertDescription className="flex flex-wrap items-center gap-2 text-destructive">
             {orders.length ? 'רכישות האתר מוצגות לפי העדכון האחרון.' : 'רכישות האתר אינן זמינות כרגע ואינן כלולות בסכומים.'}
             <Button variant="outline" size="sm" onClick={() => void refreshWebsite()}>ניסיון נוסף</Button>
           </AlertDescription>
         </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label={`הכנסות — ${selected.label} ${year}`} value={formatILS(selected.income, 2)} tone="positive" />
-        <StatTile
-          label={`עלויות מסלול — ${selected.label} ${year}`}
-          value={formatILS(-selected.planCost)}
-          tone="negative"
-        />
-        <StatTile
-          label={`הוצאות (קבועות + משתנות) — ${selected.label} ${year}`}
-          value={formatILS(-selected.expenses)}
-          tone="negative"
-        />
-        <StatTile
-          label={`תזרים נטו — ${selected.label} ${year}`}
-          value={formatILS(selected.net, 2)}
-          tone={selected.net > 0 ? 'positive' : selected.net < 0 ? 'negative' : 'neutral'}
-        />
-      </div>
+      <KpiGrid>
+        <KpiTile label={`הכנסות · ${selected.label}`} value={formatILS(selected.income, 2)} tone="positive" icon={<TrendingUp />} />
+        <KpiTile label={`עלויות מסלול · ${selected.label}`} value={formatILS(-selected.planCost)} tone={selected.planCost ? 'negative' : 'neutral'} />
+        <KpiTile label={`הוצאות · ${selected.label}`} value={formatILS(-selected.expenses)} tone={selected.expenses ? 'negative' : 'neutral'} hint="קבועות + משתנות" icon={<TrendingDown />} />
+        <KpiTile label={`תזרים נטו · ${selected.label}`} value={formatILS(selected.net, 2)} tone={selected.net > 0 ? 'positive' : selected.net < 0 ? 'negative' : 'neutral'} icon={<Wallet />} />
+      </KpiGrid>
 
-      <Card className="p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-heading text-sm font-semibold text-muted-foreground">תזרים לפי חודש</h3>
-          <div className="flex items-center gap-2 text-sm">
-            <Button variant="outline" size="sm" onClick={() => setYear((y) => y - 1)}>
-              ‹ קודמת
-            </Button>
-            <span className="min-w-[60px] text-center font-medium text-foreground" dir="ltr">
-              {year}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => setYear((y) => y + 1)}>
-              הבאה ›
-            </Button>
-          </div>
+      <Card className="gap-4 p-4 shadow-xs">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold">תזרים נטו לפי חודש · {year}</h2>
+          <span className="text-xs text-muted-foreground">
+            סה״כ שנתי: <span className={`font-semibold tabular-nums ${yearNet > 0 ? 'text-primary' : yearNet < 0 ? 'text-destructive' : 'text-foreground'}`} dir="ltr">{formatILS(yearNet)}</span>
+          </span>
         </div>
-
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-12 items-stretch gap-1 sm:gap-2" role="group" aria-label="בחירת חודש">
           {months.map((m) => {
-            const intensity = m.hasData ? 0.12 + 0.3 * (Math.abs(m.net) / maxAbsNet) : 0
-            const bg = !m.hasData
-              ? 'transparent'
-              : m.net > 0
-                ? `rgba(15, 81, 50, ${intensity})`
-                : m.net < 0
-                  ? `rgba(166, 52, 42, ${intensity})`
-                  : 'rgba(107, 100, 89, 0.15)'
             const isSelected = m.monthIndex === selectedMonth
+            const pct = m.hasData ? Math.max(3, (Math.abs(m.net) / maxAbsNet) * 100) : 0
             return (
               <button
                 key={m.key}
                 type="button"
                 onClick={() => setSelectedMonth(m.monthIndex)}
-                className={`flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-lg border text-sm transition ${
-                  isSelected ? 'border-primary ring-1 ring-primary' : 'border-border'
-                }`}
-                style={{ backgroundColor: bg }}
+                aria-pressed={isSelected}
+                title={`${m.label}: ${m.hasData ? formatILS(m.net, 2) : 'אין נתונים'}`}
+                className={`group flex flex-col items-stretch gap-1 rounded-lg p-1 transition hover:bg-muted ${isSelected ? 'bg-primary/5 ring-1 ring-primary/40' : ''}`}
               >
-                <span className="text-foreground">{m.label}</span>
-                <span
-                  className={`font-semibold ${
-                    !m.hasData ? 'text-muted-foreground' : m.net >= 0 ? 'text-primary' : 'text-destructive'
-                  }`}
-                  dir="ltr"
-                >
-                  {m.hasData ? formatILS(m.net, 2) : '—'}
-                </span>
+                <div className="flex h-20 items-end justify-center">
+                  {m.net > 0 && <span className={`w-full max-w-8 rounded-t-sm ${isSelected ? 'bg-primary' : 'bg-primary/50 group-hover:bg-primary/70'}`} style={{ height: `${pct}%` }} />}
+                </div>
+                <div className="h-px bg-border" />
+                <div className="flex h-12 items-start justify-center">
+                  {m.net < 0 && <span className={`w-full max-w-8 rounded-b-sm ${isSelected ? 'bg-destructive' : 'bg-destructive/45 group-hover:bg-destructive/70'}`} style={{ height: `${pct}%` }} />}
+                </div>
+                <span className={`text-center text-[11px] sm:text-xs ${isSelected ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{m.label}</span>
               </button>
             )
           })}
         </div>
       </Card>
 
-      <Card className="p-4 shadow-sm">
-        <h3 className="mb-3 font-heading text-sm font-semibold text-muted-foreground">
-          פירוט — {selected.label} {year}
-        </h3>
+      <Card className="p-4 shadow-xs">
+        <h2 className="mb-3 text-sm font-semibold">
+          פירוט · {selected.label} {year}
+        </h2>
 
-        <h4 className="mb-2 text-xs font-semibold text-muted-foreground">חיובים</h4>
+        <h3 className="mt-2 mb-2 text-xs font-semibold tracking-wide text-muted-foreground">חיובים</h3>
         {selectedBillings.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">אין חיובים בחודש זה.</p>
         ) : (
           <div className="mb-4 overflow-x-auto rounded-lg border border-border">
             <Table className="min-w-[560px]">
-              <TableHeader className="bg-muted">
+              <TableHeader className="bg-muted/60">
                 <TableRow>
                   <TableHead>לקוח</TableHead>
                   <TableHead>סכום</TableHead>
@@ -253,7 +243,7 @@ export function CashflowPage() {
           </div>
         )}
 
-        <h4 className="mb-2 text-xs font-semibold text-muted-foreground">רכישות מהאתר</h4>
+        <h3 className="mt-2 mb-2 text-xs font-semibold tracking-wide text-muted-foreground">רכישות מהאתר</h3>
         <p className="mb-2 text-xs text-muted-foreground">
           הסכום ללא מע״מ נכלל בתזרים בחודש אישור התשלום, גם בעסקאות בתשלומים.
         </p>
@@ -264,7 +254,7 @@ export function CashflowPage() {
         ) : (
           <div className="mb-4 overflow-x-auto rounded-lg border border-border">
             <Table className="min-w-[760px]">
-              <TableHeader className="bg-muted">
+              <TableHeader className="bg-muted/60">
                 <TableRow>
                   <TableHead>מועד תשלום</TableHead>
                   <TableHead>הזמנה</TableHead>
@@ -300,13 +290,13 @@ export function CashflowPage() {
           </div>
         )}
 
-        <h4 className="mb-2 text-xs font-semibold text-muted-foreground">הוצאות קבועות</h4>
+        <h3 className="mt-2 mb-2 text-xs font-semibold tracking-wide text-muted-foreground">הוצאות קבועות</h3>
         {selectedFixedExpenses.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">אין הוצאות קבועות בחודש זה.</p>
         ) : (
           <div className="mb-4 overflow-x-auto rounded-lg border border-border">
             <Table className="min-w-[420px]">
-              <TableHeader className="bg-muted">
+              <TableHeader className="bg-muted/60">
                 <TableRow>
                   <TableHead>הוצאה</TableHead>
                   <TableHead>מופעים</TableHead>
@@ -330,13 +320,13 @@ export function CashflowPage() {
           </div>
         )}
 
-        <h4 className="mb-2 text-xs font-semibold text-muted-foreground">הוצאות משתנות</h4>
+        <h3 className="mt-2 mb-2 text-xs font-semibold tracking-wide text-muted-foreground">הוצאות משתנות</h3>
         {selectedExpenses.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">אין הוצאות משתנות בחודש זה.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border">
             <Table className="min-w-[420px]">
-              <TableHeader className="bg-muted">
+              <TableHeader className="bg-muted/60">
                 <TableRow>
                   <TableHead>הוצאה</TableHead>
                   <TableHead>סכום</TableHead>

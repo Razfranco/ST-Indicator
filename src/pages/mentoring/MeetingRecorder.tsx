@@ -111,8 +111,8 @@ export function MeetingRecorder({
         </>
       )}
 
-      {rec.backupFailed && <p className="text-xs text-amber-700">הגיבוי המקומי אינו זמין בדפדפן הזה (למשל בגלישה פרטית). ההקלטה ממשיכה, אך סגירת הדף תאבד אותה.</p>}
-      {rec.notice && <p role="status" className="text-sm text-amber-700">{rec.notice}</p>}
+      {rec.backupFailed && <p className="text-xs text-warning">הגיבוי המקומי אינו זמין בדפדפן הזה (למשל בגלישה פרטית). ההקלטה ממשיכה, אך סגירת הדף תאבד אותה.</p>}
+      {rec.notice && <p role="status" className="text-sm text-warning">{rec.notice}</p>}
       {rec.error && <Alert variant="destructive"><AlertDescription role="alert">{rec.error}</AlertDescription></Alert>}
     </div>
   )

@@ -12,6 +12,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { Section } from '../../components/BusinessFormControls'
 import { toast } from '../../components/ui/toast'
 import type { PersonLink } from '../../types/people.types'
+import { PageHeader } from '../../components/page/PageHeader'
 
 function Record({ link }: { link: PersonLink }) {
   return (
@@ -58,8 +59,7 @@ export function LinkReviewPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link to="/business/people" className="w-fit text-sm text-muted-foreground hover:underline">← כל האנשים</Link>
-      <h2 className="font-heading text-xl font-semibold">שיוכים לבדיקה</h2>
+      <PageHeader title="שיוכים לבדיקה" description="שיוכים אוטומטיים והצעות איחוד — אשר/י או תקן/י כדי שכל אדם יופיע פעם אחת." />
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
       {!pending.length && !suggestions.length ? (
@@ -77,7 +77,7 @@ export function LinkReviewPage() {
                   return (
                     <li key={l.id} className="flex flex-col gap-2 py-3">
                       <Link to={'/business/people/' + l.person_id} className="font-medium hover:underline">{personName(l.person_id)}</Link>
-                      <div className="flex flex-col gap-1 border-s-2 border-orange-300 ps-3">
+                      <div className="flex flex-col gap-1 border-s-2 border-warning/50 ps-3">
                         <Record link={l} />
                         {others.map(o => <span key={o.id} className="text-muted-foreground">↔ <Record link={o} /></span>)}
                       </div>

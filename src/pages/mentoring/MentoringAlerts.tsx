@@ -36,7 +36,7 @@ export function MentoringAlerts() {
   }, []);
   if (!pending.length) return null;
   return (
-    <div className="rounded-md border border-sky-300 bg-sky-50 p-3 text-sm">
+    <div className="rounded-md border border-info/40 bg-info-subtle p-3 text-sm">
       <p className="font-semibold">
         יש {pending.length} פרופילי ליווי עם התקדמות או שינוי שממתינים לבדיקה
       </p>

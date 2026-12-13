@@ -21,6 +21,7 @@ import { Skeleton } from '../../components/ui/skeleton'
 import { EmptyState } from '../../components/EmptyState'
 import { toast } from '../../components/ui/toast'
 import type { Customer } from '../../types/business.types'
+import { PageHeader } from '../../components/page/PageHeader'
 
 type Severity = 'missing_student' | 'missing_meeting' | 'skipped' | 'ok'
 
@@ -177,14 +178,12 @@ export function CoverageReportPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h2 className="font-heading text-xl font-semibold">בקרת ליווי</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isAdmin
-            ? 'כל הלקוחות הפעילים במסלול גולד/פלטינום, עם סימון למי שאין לו פגישת ליווי משובצת לשבוע שנבחר.'
-            : 'התלמידים המשויכים אליך, עם סימון למי שאין לו פגישה משובצת לשבוע שנבחר.'}
-        </p>
-      </div>
+      <PageHeader
+        title="בקרת ליווי"
+        description={isAdmin
+          ? 'כל הלקוחות הפעילים במסלול גולד/פלטינום, עם סימון למי שאין לו פגישת ליווי משובצת לשבוע שנבחר.'
+          : 'התלמידים המשויכים אליך, עם סימון למי שאין לו פגישה משובצת לשבוע שנבחר.'}
+      />
 
       <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={()=>setWeek(shiftDateKey(week,-7))}>שבוע קודם</Button><span>השבוע: {week} עד {shiftDateKey(week,6)}</span><Button variant="outline" size="sm" onClick={()=>setWeek(shiftDateKey(week,7))}>שבוע הבא</Button><Button variant="outline" size="sm" onClick={()=>setWeek(weekStartKey())}>השבוע הנוכחי</Button></div>
       {exceptionsError&&<p role="alert" className="text-destructive">{exceptionsError}</p>}
@@ -263,7 +262,7 @@ export function CoverageReportPage() {
               )}
               {(severity === 'missing_meeting' || severity === 'skipped') && (
                 <div className="flex shrink-0 items-center gap-2">
-                  <Badge variant="outline" className="border-transparent bg-amber-100 text-amber-800">
+                  <Badge variant="outline" className="border-transparent bg-warning-subtle text-warning">
                     <CalendarX className="h-3 w-3" /> {severity==='skipped'?'לא תתקיים פגישה השבוע':'אין פגישה לשבוע שנבחר'}
                   </Badge>
                   <Button size="sm" variant="outline" render={<Link to={`/mentoring/meetings/new?student=${studentId}`} />}>

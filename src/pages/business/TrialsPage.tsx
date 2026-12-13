@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { supabase } from '../../lib/supabaseClient'
 import type { TrialOutcome } from '../../types/business.types'
+import { PageHeader } from '../../components/page/PageHeader'
 export function TrialsPage() {
   const { orders, trials, error, loading, refresh } = useWebsitePurchases()
   const [actionError, setActionError] = useState(''),
@@ -56,11 +57,7 @@ export function TrialsPage() {
   })
   return (
     <div className="space-y-5">
-      <h2 className="text-xl font-semibold">תקופת ניסיון</h2>
-      <p>
-        מימושי קופון מרכישות באתר ואנשי ניסיון קיימים. יש להעניק או להסיר גישה
-        ב־TradingView ולסמן כאן לאחר ביצוע הפעולה.
-      </p>
+      <PageHeader title="תקופת ניסיון" description="מימושי קופון מרכישות באתר ואנשי ניסיון קיימים. יש להעניק או להסיר גישה ב־TradingView ולסמן כאן לאחר ביצוע הפעולה." />
       {(error || actionError) && (
         <p role="alert" className="text-destructive">
           {actionError || error}

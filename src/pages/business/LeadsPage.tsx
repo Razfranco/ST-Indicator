@@ -2,20 +2,16 @@ import { formatTrialExpiry } from '../../lib/format'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { UserPlus } from 'lucide-react'
+import { Pencil, Plus, Trash2, UserPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useLeads } from '../../lib/useLeads'
-import {
-  Section,
-  Field,
-  inputClass,
-  FilterField,
-  filterInputClass,
-  SortHeader,
-  CardField,
-} from '../../components/BusinessFormControls'
+import { Field, inputClass, SortHeader, CardField } from '../../components/BusinessFormControls'
+import { PageHeader } from '../../components/page/PageHeader'
+import { SidePanel } from '../../components/page/SidePanel'
+import { FilterBar, FilterInput, FilterSearch, FilterSelect } from '../../components/page/FilterBar'
+import { RowActions } from '../../components/page/RowActions'
+import type { RowAction } from '../../components/page/RowActions'
 import type { SortDir } from '../../components/BusinessFormControls'
-import { Modal } from '../../components/Modal'
 import { Card } from '../../components/ui/card'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
@@ -39,6 +35,7 @@ import {
 import { followUpCountdown, leadNeedsAttention } from '../../lib/businessStats'
 import type { Lead, LeadStatus, TrialOutcome } from '../../types/business.types'
 import { TRIAL_PHASES, trialExpired, trialPhase, trialPhaseClass, trialPhaseLabel } from '../../lib/trialPhase'
+import { isRowOpenClick } from '../../lib/rowClick'
 
 function toDatetimeLocalValue(iso: string | null): string {
   if (!iso) return ''
@@ -56,12 +53,12 @@ const statusLabel: Record<LeadStatus, string> = {
 const statusClass: Record<LeadStatus, string> = {
   relevant: 'bg-primary/10 text-primary',
   not_relevant: 'bg-muted text-muted-foreground',
-  trial_week: 'bg-sky-100 text-sky-800',
+  trial_week: 'bg-info-subtle text-info',
 }
 const statusButtonClass: Record<LeadStatus, string> = {
   relevant: 'bg-primary text-primary-foreground',
-  not_relevant: 'bg-muted-foreground text-white',
-  trial_week: 'bg-sky-700 text-white',
+  not_relevant: 'bg-muted-foreground text-card',
+  trial_week: 'bg-info text-card',
 }
 
 interface FormState {
@@ -143,7 +140,7 @@ function FollowUpCell({ followUpAt }: { followUpAt: string | null }) {
           countdown.overdue
             ? 'bg-destructive/10 text-destructive'
             : countdown.dueSoon
-              ? 'bg-orange-100 text-orange-800'
+              ? 'bg-warning-subtle text-warning'
               : 'bg-muted text-muted-foreground'
         }`}
       >
@@ -196,91 +193,51 @@ function LeadCard({
   lead: l,
   selected,
   onToggleSelected,
-  onEdit,
-  onDelete,
-  deleting,
+  onOpen,
+  actions,
   externalActions,
   onTrialOutcome,
 }: {
   lead: Lead
   selected: boolean
   onToggleSelected: (checked: boolean) => void
-  onEdit: () => void
-  onDelete: () => void
-  deleting: boolean
+  onOpen?: () => void
+  actions: ReactNode
   externalActions?: ReactNode
   onTrialOutcome?: (outcome: TrialOutcome | null) => Promise<void>
 }) {
   const needsAttention = leadNeedsAttention(l)
+  const notes = [l.follow_up, l.note].filter(Boolean).join(' · ')
   return (
-    <Card className={`gap-2 p-3 shadow-sm ${needsAttention ? 'border-e-2 border-e-destructive bg-destructive/5' : ''}`}>
-      <div className="flex items-center justify-between gap-2 px-4">
-        <div className="flex items-center gap-2">
+    <Card
+      onClick={onOpen ? (e) => { if (isRowOpenClick(e)) onOpen() } : undefined}
+      className={`gap-2 p-3 shadow-xs ${onOpen ? 'cursor-pointer active:bg-muted/50' : ''} ${needsAttention ? 'shadow-[inset_-3px_0_0_var(--color-destructive)]' : ''}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={`בחירת ${l.full_name}`} />
-          <span className="font-medium text-foreground">{l.full_name}</span>
+          <span className="truncate font-medium text-foreground">{l.full_name}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          {needsAttention && (
-            <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive">
-              דורש טיפול
-            </Badge>
-          )}
-          {onTrialOutcome ? (
-            <TrialStatusControl lead={l} onChange={onTrialOutcome} />
-          ) : (
-            <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
-              {statusLabel[l.status]}
-            </Badge>
-          )}
-        </div>
+        <div onClick={(e) => e.stopPropagation()}>{actions}</div>
       </div>
-
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 text-xs">
-        <CardField label="טלפון">
-          <span dir="ltr">{l.phone}</span>
-        </CardField>
-        <CardField label="מקור">{l.source}</CardField>
-        <CardField label="תוקף תקופת ניסיון">
-          <span dir="ltr">{l.status === 'trial_week' ? formatTrialExpiry(l.trial_week_expiry) : '—'}</span>
-        </CardField>
-        <CardField label="מועד פולו-אפ">
-          <FollowUpCell followUpAt={l.follow_up_at} />
-        </CardField>
+      <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        {needsAttention && (
+          <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive">דורש טיפול</Badge>
+        )}
+        {onTrialOutcome ? (
+          <TrialStatusControl lead={l} onChange={onTrialOutcome} />
+        ) : (
+          <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>{statusLabel[l.status]}</Badge>
+        )}
       </div>
-
-      {(l.follow_up || l.note) && (
-        <div className="flex flex-col gap-1 border-t border-border px-4 pt-2 text-xs text-muted-foreground">
-          {l.follow_up && (
-            <p>
-              <span className="text-muted-foreground/80">הערת פולו-אפ: </span>
-              {l.follow_up}
-            </p>
-          )}
-          {l.note && (
-            <p>
-              <span className="text-muted-foreground/80">הערה: </span>
-              {l.note}
-            </p>
-          )}
-        </div>
-      )}
-
-      <div className="flex gap-3 border-t border-border px-4 pt-2">
-        {externalActions === undefined ? <>
-        <Button variant="ghost" size="sm" onClick={onEdit} className="text-muted-foreground hover:text-primary">
-          עריכה
-        </Button>
-        </> : externalActions}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onDelete}
-          disabled={deleting}
-          className="text-muted-foreground hover:text-destructive"
-        >
-          מחיקה
-        </Button>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+        <CardField label="טלפון"><span dir="ltr">{l.phone}</span></CardField>
+        <CardField label="מקור">{l.source || '—'}</CardField>
+        {l.status === 'trial_week' && <CardField label="תוקף ניסיון">{formatTrialExpiry(l.trial_week_expiry)}</CardField>}
+        <CardField label="פולו-אפ"><FollowUpCell followUpAt={l.follow_up_at} /></CardField>
       </div>
+      {notes && <p className="line-clamp-2 border-t border-border pt-2 text-xs text-muted-foreground">{notes}</p>}
+      {externalActions && <div className="border-t border-border pt-2 text-xs" onClick={(e) => e.stopPropagation()}>{externalActions}</div>}
     </Card>
   )
 }
@@ -339,6 +296,7 @@ function LeadFormFields({
             className={inputClass}
           />
         </Field>
+        <div className="sm:col-span-2">
         <Field label="סטטוס" required>
           <div className="flex gap-1 rounded-lg border border-input bg-muted p-1">
             {STATUSES.map((s) => (
@@ -355,6 +313,7 @@ function LeadFormFields({
             ))}
           </div>
         </Field>
+        </div>
         {form.status === 'trial_week' && (
           <Field label="תוקף תקופת ניסיון" required>
             <input
@@ -417,6 +376,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
   const [form, setForm] = useState<FormState>({...emptyForm,status:trialsOnly?'trial_week':'relevant'})
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
 
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [editForm, setEditForm] = useState<FormState>({...emptyForm,status:trialsOnly?'trial_week':'relevant'})
@@ -461,7 +421,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
     return leads.filter((l) => {
       const showTrialLeads = trialsOnly || statusFilter === 'trial_week'
       if ((l.status === 'trial_week') !== showTrialLeads) return false
-      if (nameFilter && !l.full_name.includes(nameFilter)) return false
+      if (nameFilter && !l.full_name.includes(nameFilter) && !l.phone.replace(/\D/g, '').includes(nameFilter.replace(/\D/g, '') || '\u0000')) return false
       if (phoneFilter && !l.phone.includes(phoneFilter)) return false
       if (sourceFilter && l.source !== sourceFilter) return false
       if (statusFilter && (trialsOnly ? trialPhase(l) : l.status) !== statusFilter) return false
@@ -581,6 +541,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
     }
     toast.add({ title: 'הליד נוסף בהצלחה', type: 'success' })
     setForm({...emptyForm,status:trialsOnly?'trial_week':'relevant'})
+    setCreateOpen(false)
   }
 
   async function handleEditSubmit(e: FormEvent) {
@@ -663,26 +624,45 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
     }
   }
 
+  const noun = trialsOnly ? 'איש ניסיון' : 'ליד'
+  const activeFilters = [nameFilter, phoneFilter, sourceFilter, statusFilter, followUpFilter].filter(Boolean).length
+  function clearFilters() {
+    setNameFilter(''); setPhoneFilter(''); setSourceFilter(''); setStatusFilter(''); setFollowUpFilter('')
+  }
+  function rowActions(l: Lead) {
+    const actions: RowAction[] = []
+    if (!externalById.has(l.id)) actions.push({ label: 'עריכה', icon: <Pencil />, onSelect: () => openEdit(l) })
+    actions.push({ label: 'מחיקה', icon: <Trash2 />, destructive: true, disabled: deletingIds.has(l.id), onSelect: () => setPendingDeleteIds([l.id]) })
+    return <RowActions label={l.full_name} actions={actions} />
+  }
+
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="font-heading text-xl font-semibold">{trialsOnly?'אנשי תקופת ניסיון':'לידים'} ({filtered.length})</h2>
-
-      {trialsOnly && (
-        <div className="flex flex-wrap gap-2">
-          {TRIAL_PHASES.map((phase) => (
-            <button
-              key={phase}
-              type="button"
-              onClick={() => setStatusFilter(statusFilter === phase ? '' : phase)}
-              className={`rounded-full px-3 py-1 text-sm font-medium transition ${trialPhaseClass[phase]} ${
-                statusFilter === phase ? 'ring-2 ring-ring' : ''
-              }`}
-            >
-              {trialPhaseLabel[phase]} · {phaseCounts[phase] ?? 0}
-            </button>
-          ))}
-        </div>
-      )}
+      <PageHeader
+        level={trialsOnly ? 2 : 1}
+        title={trialsOnly ? 'אנשי תקופת ניסיון' : 'לידים'}
+        count={filtered.length}
+        description={trialsOnly ? 'מי שנמצא בתקופת ניסיון, ומה קרה אחרי שהיא פגה.' : 'פניות חדשות, מועדי פולו-אפ ומה דורש טיפול.'}
+        actions={<Button size="lg" onClick={() => { setActionError(null); setCreateOpen(true) }}><Plus />{trialsOnly ? 'הוספת איש ניסיון' : 'ליד חדש'}</Button>}
+      >
+        {trialsOnly && (
+          <div className="flex flex-wrap gap-2">
+            {TRIAL_PHASES.map((phase) => (
+              <button
+                key={phase}
+                type="button"
+                aria-pressed={statusFilter === phase}
+                onClick={() => setStatusFilter(statusFilter === phase ? '' : phase)}
+                className={`rounded-full px-3 py-1 text-sm font-medium tabular-nums transition ${trialPhaseClass[phase]} ${
+                  statusFilter === phase ? 'ring-2 ring-ring' : 'opacity-90 hover:opacity-100'
+                }`}
+              >
+                {trialPhaseLabel[phase]} · {phaseCounts[phase] ?? 0}
+              </button>
+            ))}
+          </div>
+        )}
+      </PageHeader>
 
       {error && (
         <Alert variant="destructive">
@@ -690,200 +670,124 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
         </Alert>
       )}
 
-      <Section title={trialsOnly?'הוספה לתקופת ניסיון':'ליד חדש'}>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <LeadFormFields form={form} update={update} />
-          <Button type="submit" disabled={saving} className="self-start">
-            {saving ? 'שומר...' : trialsOnly ? '+ הוספת איש ניסיון' : '+ הוספת ליד'}
-          </Button>
-        </form>
-      </Section>
+      <FilterBar active={activeFilters} onClear={clearFilters} summary={activeFilters ? `מוצגים ${sorted.length} מתוך ${leads.filter(l => (l.status === 'trial_week') === (trialsOnly || statusFilter === 'trial_week')).length}` : undefined} more={<>
+        <FilterSelect label="מקור" value={sourceFilter} onChange={setSourceFilter} options={sourceOptions.map((s) => ({ value: s, label: s }))} />
+        <FilterSelect
+          label="סטטוס"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={(trialsOnly ? TRIAL_PHASES : STATUSES).map((s) => ({
+            value: s,
+            label: trialsOnly ? trialPhaseLabel[s as keyof typeof trialPhaseLabel] : statusLabel[s as LeadStatus],
+          }))}
+        />
+        <FilterInput label="הערת פולו-אפ" value={followUpFilter} onChange={setFollowUpFilter} />
+        {phoneFilter && <FilterInput label="טלפון" value={phoneFilter} onChange={setPhoneFilter} dir="ltr" />}
+        </>}>
+        <FilterSearch value={nameFilter} onChange={setNameFilter} placeholder="חיפוש לפי שם או טלפון" />
+      </FilterBar>
 
       <BulkActionBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())}>
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => setPendingDeleteIds(Array.from(selectedIds))}
-        >
-          מחיקת נבחרים
+        <Button variant="destructive" size="sm" onClick={() => setPendingDeleteIds(Array.from(selectedIds))}>
+          <Trash2 />מחיקת נבחרים
         </Button>
       </BulkActionBar>
 
-      <Card className="grid grid-cols-2 gap-3 p-3 shadow-sm sm:grid-cols-5">
-        <FilterField label="שם מלא">
-          <input
-            type="text"
-            value={nameFilter}
-            onChange={(e) => setNameFilter(e.target.value)}
-            className={filterInputClass}
-          />
-        </FilterField>
-        <FilterField label="טלפון">
-          <input
-            type="text"
-            dir="ltr"
-            value={phoneFilter}
-            onChange={(e) => setPhoneFilter(e.target.value)}
-            className={filterInputClass}
-          />
-        </FilterField>
-        <FilterField label="מקור">
-          <select
-            value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
-            className={filterInputClass}
-          >
-            <option value="">הכל</option>
-            {sourceOptions.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label="סטטוס">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className={filterInputClass}
-          >
-            <option value="">הכל</option>
-            {(trialsOnly ? TRIAL_PHASES : STATUSES).map((s) => (
-              <option key={s} value={s}>
-                {trialsOnly ? trialPhaseLabel[s as keyof typeof trialPhaseLabel] : statusLabel[s as LeadStatus]}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label="פולו-אפ">
-          <input
-            type="text"
-            value={followUpFilter}
-            onChange={(e) => setFollowUpFilter(e.target.value)}
-            className={filterInputClass}
-          />
-        </FilterField>
-      </Card>
-
       {loading ? (
         <div className="flex flex-col gap-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full rounded-lg" />
           ))}
         </div>
       ) : sorted.length === 0 ? (
-        <EmptyState icon={UserPlus} title={trialsOnly?'אין אנשי ניסיון קיימים להצגה':'אין לידים להצגה'} description={trialsOnly?'אפשר להוסיף איש ניסיון בטופס למעלה.':'נסה/י לשנות את הסינון, או הוסף/י ליד חדש למעלה.'} />
+        <EmptyState
+          icon={UserPlus}
+          title={activeFilters ? 'לא נמצאו תוצאות לסינון הזה' : trialsOnly ? 'אין אנשי ניסיון להצגה' : 'אין לידים עדיין'}
+          description={activeFilters ? 'נסה/י לשנות או לנקות את הסינון.' : `כל ${noun} שתוסיף/י יופיע כאן, עם תזכורת לפולו-אפ.`}
+          action={activeFilters
+            ? <Button variant="outline" onClick={clearFilters}>נקה סינון</Button>
+            : <Button onClick={() => setCreateOpen(true)}><Plus />{trialsOnly ? 'הוספת איש ניסיון' : 'הוספת ליד ראשון'}</Button>}
+        />
       ) : (
         <>
-          <div className="flex flex-col gap-3 sm:hidden">
+          <div className="flex flex-col gap-2 sm:hidden">
             {sorted.map((l) => (
               <LeadCard
                 key={l.id}
                 lead={l}
                 selected={selectedIds.has(l.id)}
                 onToggleSelected={(checked) => toggleSelected(l.id, checked)}
-                onEdit={() => openEdit(l)}
-                onDelete={() => setPendingDeleteIds([l.id])}
-                deleting={deletingIds.has(l.id)}
+                onOpen={externalById.has(l.id) ? undefined : () => openEdit(l)}
+                actions={rowActions(l)}
                 externalActions={externalById.get(l.id)?.actions}
                 onTrialOutcome={l.status === 'trial_week' ? (outcome) => setTrialOutcome(l, outcome) : undefined}
               />
             ))}
           </div>
 
-          <Card className="hidden overflow-x-auto p-0 shadow-sm sm:block">
-            <Table className="min-w-[1020px]">
-              <TableHeader className="bg-muted">
-                <TableRow>
-                  <TableHead className="w-8">
+          <Card className="hidden overflow-hidden p-0 shadow-xs sm:block">
+            <Table className="min-w-[980px]">
+              <TableHeader className="bg-muted/60">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-10">
                     <Checkbox checked={allVisibleSelected} onCheckedChange={toggleSelectAll} aria-label="בחירת הכל" />
                   </TableHead>
                   <SortHeader label="שם מלא" field="full_name" current={sortField} dir={sortDir} onClick={toggleSort} />
                   <TableHead>טלפון</TableHead>
                   <SortHeader label="מקור" field="source" current={sortField} dir={sortDir} onClick={toggleSort} />
                   <SortHeader label="סטטוס" field="status" current={sortField} dir={sortDir} onClick={toggleSort} />
-                  <SortHeader
-                    label="תוקף תקופת ניסיון"
-                    field="trial_week_expiry"
-                    current={sortField}
-                    dir={sortDir}
-                    onClick={toggleSort}
-                  />
-                  <SortHeader
-                    label="מועד פולו-אפ"
-                    field="follow_up_at"
-                    current={sortField}
-                    dir={sortDir}
-                    onClick={toggleSort}
-                  />
-                  <TableHead>הערת פולו-אפ</TableHead>
-                  <TableHead>הערה</TableHead>
-                  <TableHead></TableHead>
+                  <SortHeader label="תוקף ניסיון" field="trial_week_expiry" current={sortField} dir={sortDir} onClick={toggleSort} />
+                  <SortHeader label="פולו-אפ" field="follow_up_at" current={sortField} dir={sortDir} onClick={toggleSort} />
+                  <TableHead>הערות</TableHead>
+                  <TableHead className="w-10"><span className="sr-only">פעולות</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sorted.map((l) => {
                   const needsAttention = leadNeedsAttention(l)
+                  const external = externalById.get(l.id)
+                  const notes = [l.follow_up, l.note].filter(Boolean).join(' · ')
                   return (
-                  <TableRow key={l.id} className={needsAttention ? 'border-e-2 border-e-destructive bg-destructive/5' : ''}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedIds.has(l.id)}
-                        onCheckedChange={(checked: boolean) => toggleSelected(l.id, checked)}
-                        aria-label={`בחירת ${l.full_name}`}
-                      />
-                    </TableCell>
-                    <TableCell className="font-medium text-foreground">{l.full_name}</TableCell>
-                    <TableCell className="text-muted-foreground" dir="ltr">
-                      {l.phone}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{l.source}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {needsAttention && (
-                          <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive">
-                            דורש טיפול
-                          </Badge>
-                        )}
-                        {l.status === 'trial_week' ? (
-                          <TrialStatusControl lead={l} onChange={(outcome) => setTrialOutcome(l, outcome)} />
-                        ) : (
-                          <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>
-                            {statusLabel[l.status]}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground" dir="ltr">
-                      {l.status === 'trial_week' ? formatTrialExpiry(l.trial_week_expiry) : '—'}
-                    </TableCell>
-                    <TableCell>
-                      <FollowUpCell followUpAt={l.follow_up_at} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{l.follow_up ?? '—'}</TableCell>
-                    <TableCell className="min-w-56 max-w-80 whitespace-normal break-words text-muted-foreground">{l.note ?? '—'}</TableCell>
-                    <TableCell className="text-left">
-                      {externalById.has(l.id) ? externalById.get(l.id)!.actions : <>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEdit(l)}
-                        className="me-2 text-muted-foreground hover:text-primary"
-                      >
-                        עריכה
-                      </Button>
-                      </>}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setPendingDeleteIds([l.id])}
-                        disabled={deletingIds.has(l.id)}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        מחיקה
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+                    <TableRow
+                      key={l.id}
+                      data-state={selectedIds.has(l.id) ? 'selected' : undefined}
+                      onClick={external ? undefined : (e) => { if (isRowOpenClick(e)) openEdit(l) }}
+                      className={`${external ? '' : 'cursor-pointer'} ${needsAttention ? 'shadow-[inset_-3px_0_0_var(--color-destructive)]' : ''}`}
+                    >
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedIds.has(l.id)}
+                          onCheckedChange={(checked: boolean) => toggleSelected(l.id, checked)}
+                          aria-label={`בחירת ${l.full_name}`}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium text-foreground">{l.full_name}</TableCell>
+                      <TableCell className="text-muted-foreground" dir="ltr" style={{ textAlign: 'right' }}>{l.phone}</TableCell>
+                      <TableCell className="text-muted-foreground">{l.source || '—'}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="flex flex-wrap gap-1">
+                          {needsAttention && (
+                            <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive">דורש טיפול</Badge>
+                          )}
+                          {l.status === 'trial_week' ? (
+                            <TrialStatusControl lead={l} onChange={(outcome) => setTrialOutcome(l, outcome)} />
+                          ) : (
+                            <Badge variant="outline" className={`border-transparent ${statusClass[l.status]}`}>{statusLabel[l.status]}</Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {l.status === 'trial_week' ? formatTrialExpiry(l.trial_week_expiry) : '—'}
+                      </TableCell>
+                      <TableCell><FollowUpCell followUpAt={l.follow_up_at} /></TableCell>
+                      <TableCell className="max-w-72 truncate text-muted-foreground" title={notes || undefined}>{notes || '—'}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()} className="text-left">
+                        <div className="flex items-center justify-end gap-2">
+                          {external?.actions}
+                          {rowActions(l)}
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
               </TableBody>
@@ -892,24 +796,46 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
         </>
       )}
 
-      <Modal open={editingLead != null} onClose={closeEdit} title="עריכת ליד">
-        <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
+      <SidePanel
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={trialsOnly ? 'הוספה לתקופת ניסיון' : 'ליד חדש'}
+        description="שדות עם * הם חובה."
+        footer={<>
+          <Button type="submit" form="lead-create-form" size="lg" disabled={saving}>{saving ? 'שומר…' : trialsOnly ? 'הוספת איש ניסיון' : 'הוספת ליד'}</Button>
+          <Button type="button" variant="ghost" size="lg" onClick={() => setCreateOpen(false)}>ביטול</Button>
+        </>}
+      >
+        <form id="lead-create-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {actionError && <Alert variant="destructive"><AlertDescription className="text-destructive">{actionError}</AlertDescription></Alert>}
+          <LeadFormFields form={form} update={update} />
+        </form>
+      </SidePanel>
+
+      <SidePanel
+        open={editingLead != null}
+        onClose={closeEdit}
+        title={editingLead ? editingLead.full_name : 'עריכת ליד'}
+        description={trialsOnly ? 'עריכת איש ניסיון' : 'עריכת ליד'}
+        footer={<>
+          <Button type="submit" form="lead-edit-form" size="lg" disabled={savingEdit}>{savingEdit ? 'שומר…' : 'שמירת שינויים'}</Button>
+          <Button type="button" variant="ghost" size="lg" onClick={closeEdit}>ביטול</Button>
+          {editingLead && (
+            <Button type="button" variant="destructive" size="lg" className="ms-auto" onClick={() => { const id = editingLead.id; closeEdit(); setPendingDeleteIds([id]) }}>
+              <Trash2 />מחיקה
+            </Button>
+          )}
+        </>}
+      >
+        <form id="lead-edit-form" onSubmit={handleEditSubmit} className="flex flex-col gap-4">
           {editError && (
             <Alert variant="destructive">
               <AlertDescription className="text-destructive">{editError}</AlertDescription>
             </Alert>
           )}
           <LeadFormFields form={editForm} update={updateEdit} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={savingEdit}>
-              {savingEdit ? 'שומר...' : 'עדכון ליד'}
-            </Button>
-            <Button type="button" variant="outline" onClick={closeEdit}>
-              ביטול
-            </Button>
-          </div>
         </form>
-      </Modal>
+      </SidePanel>
 
       <AlertDialog open={pendingDeleteIds != null} onOpenChange={(next: boolean) => !next && setPendingDeleteIds(null)}>
         <AlertDialogContent>

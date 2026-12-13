@@ -7,9 +7,11 @@ import { Label } from '../components/ui/label'
 import { Input } from '../components/ui/input'
 import { Button } from '../components/ui/button'
 import { Alert, AlertDescription } from '../components/ui/alert'
+import { useForceLight } from '../lib/theme'
 
 export function LoginPage() {
   const { session, signInWithPassword, signUp } = useAuth()
+  useForceLight()
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')

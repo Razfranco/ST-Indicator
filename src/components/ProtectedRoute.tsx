@@ -25,7 +25,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!hasAnyAccess) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
-        <div className="rounded-full bg-amber-100 p-3 text-amber-800">
+        <div className="rounded-full bg-warning-subtle p-3 text-warning">
           <TriangleAlert className="h-7 w-7" />
         </div>
         <h1 className="font-heading text-lg font-semibold text-foreground">החשבון שלך ממתין לאישור</h1>

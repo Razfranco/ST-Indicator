@@ -37,6 +37,7 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import type { TreasuryTransaction, TreasuryTransactionType } from '../../types/business.types'
+import { PageHeader } from '../../components/page/PageHeader'
 
 const TYPES: TreasuryTransactionType[] = ['deposit', 'withdrawal']
 const typeLabel: Record<TreasuryTransactionType, string> = {
@@ -49,7 +50,7 @@ const typeClass: Record<TreasuryTransactionType, string> = {
 }
 const typeButtonClass: Record<TreasuryTransactionType, string> = {
   deposit: 'bg-primary text-primary-foreground',
-  withdrawal: 'bg-destructive text-white',
+  withdrawal: 'bg-negative text-card',
 }
 
 function todayDateInput(): string {
@@ -250,7 +251,7 @@ export function TreasuryPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 className="font-heading text-xl font-semibold">קופה</h2>
+      <PageHeader title="קופה" description="יתרת הקופה, הפקדות ומשיכות." />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile
