@@ -56,3 +56,27 @@ test('links CRM client status to an existing person and keeps synchronization se
     await db.close()
   }
 })
+
+test('paid CRM clients link to the existing customer without creating a lead or subscription', async () => {
+  const db = await freshDb()
+  try {
+    const business = await makeUser(db, { business: true })
+    const { rows: [person] } = await db.query(`select public.link_person_source(
+      'customer','fixture-indicator','לקוח בדיקה','0505550456','correct@example.test') as id`)
+    const write = "select public.apply_activeflow_paid_clients($1::jsonb) as counts"
+    const payload = JSON.stringify([{
+      crm_id: 'paid-fixture', full_name: 'לקוח בדיקה', phone: '+972505550456',
+      email: 'correct@example.test', purchased_products: ['סווינג פרונטלי', 'סווינג פרונטלי'],
+    }])
+    assert.equal((await db.query(write, [payload])).rows[0].counts.clients_linked, 1)
+    assert.equal((await db.query(write, [payload])).rows[0].counts.added, 0)
+    const client = (await db.query('select person_id, purchased_products, paid_purchase_verified from activeflow_clients')).rows[0]
+    assert.deepEqual(client, { person_id: person.id, purchased_products: ['סווינג פרונטלי'], paid_purchase_verified: true })
+    const counts = (await db.query('select (select count(*)::int from leads) as leads, (select count(*)::int from customers) as customers, (select count(*)::int from people) as people')).rows[0]
+    assert.deepEqual(counts, { leads: 0, customers: 0, people: 1 })
+    assert.equal((await db.query("select has_function_privilege('service_role','public.apply_activeflow_page(text,jsonb)','execute') as allowed")).rows[0].allowed, false)
+    await assert.rejects(asUser(db, business, tx => tx.query(write, [payload])), /permission denied/)
+  } finally {
+    await db.close()
+  }
+})

@@ -16,7 +16,7 @@ import { FilterBar, FilterSearch, FilterSelect } from '../../components/page/Fil
 import type { PersonLink } from '../../types/people.types'
 import { isRowOpenClick } from '../../lib/rowClick'
 
-const SOURCE_ORDER: PersonLink['source_type'][] = ['customer', 'website_order', 'student', 'website_trial', 'lead', 'crm_lead']
+const SOURCE_ORDER: PersonLink['source_type'][] = ['customer', 'website_order', 'student', 'website_trial', 'lead', 'crm_lead', 'crm_client']
 
 export function PeoplePage() {
   const { people, links, suggestions, loading, error, reload } = usePeopleDirectory()

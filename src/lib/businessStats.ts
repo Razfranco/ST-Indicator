@@ -48,7 +48,7 @@ export function todayDateString(): string {
  * סטטוס הלקוח כפי שיש להציג אותו כרגע: 'active' שכבר עבר את תאריך סיום המנוי
  * מוצג כ-'expired', בלי לשמור זאת ב-DB (הוא יכול להשתנות בלי שאף אחד יערוך את הרשומה).
  */
-export function getEffectiveStatus(customer: Customer): CustomerEffectiveStatus {
+export function getEffectiveStatus(customer: Pick<Customer, 'status' | 'subscription_end_date'>): CustomerEffectiveStatus {
   if (customer.status === 'active' && daysUntil(customer.subscription_end_date) < 0) {
     return 'expired'
   }

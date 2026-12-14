@@ -120,7 +120,7 @@ export function PersonPage() {
           {!hats.length && !siteLoading && <span className="text-sm text-muted-foreground">אין עדיין פעילות</span>}
         </div>
         {person.notes && <p className="whitespace-pre-wrap text-sm">{person.notes}</p>}
-        <ActiveflowPersonStatus personId={person.id} leads={records?.leads} />
+        <ActiveflowPersonStatus clientIds={links.filter(link => link.source_type === 'crm_client').map(link => link.source_id)} />
         {pending.length > 0 && (
           <Alert>
             <AlertDescription className="flex flex-wrap items-center gap-2">

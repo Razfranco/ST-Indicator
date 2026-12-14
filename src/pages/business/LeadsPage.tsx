@@ -5,7 +5,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Pencil, Plus, Trash2, UserPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useLeads } from '../../lib/useLeads'
-import { ActiveflowSyncControl } from './ActiveflowSyncControl'
 import { useLeadConversions } from '../../lib/useJourney'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { StatusBadge } from '../../components/page/StatusBadge'
@@ -384,7 +383,7 @@ export type ExternalTrialRow = Lead & {
 const noExternalRows: ExternalTrialRow[] = []
 
 export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{trialsOnly?:boolean; externalTrials?:ExternalTrialRow[]}) {
-  const { leads: storedLeads, loading, error: loadError, reload: reloadLeads } = useLeads()
+  const { leads: storedLeads, loading, error: loadError } = useLeads()
   const { orders: siteOrders } = useWebsitePurchases()
   const conversions = useLeadConversions(storedLeads, siteOrders)
   const leads = useMemo(() => trialsOnly ? [...storedLeads, ...externalTrials] : storedLeads, [storedLeads, externalTrials, trialsOnly])
@@ -663,7 +662,6 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
         description={trialsOnly ? 'מי שנמצא בתקופת ניסיון, ומה קרה אחרי שהיא פגה.' : 'פניות חדשות, מועדי פולו-אפ ומה דורש טיפול.'}
         actions={<Button size="lg" onClick={() => { setActionError(null); setCreateOpen(true) }}><Plus />{trialsOnly ? 'הוספת איש ניסיון' : 'ליד חדש'}</Button>}
       >
-        {!trialsOnly && <ActiveflowSyncControl onComplete={reloadLeads} />}
         {trialsOnly && (
           <div className="flex flex-wrap gap-2">
             {TRIAL_PHASES.map((phase) => (

@@ -33,6 +33,7 @@ export function workspaceNav(a: NavAccess): NavGroup[] {
       id: 'customers',
       label: 'לקוחות',
       items: [
+        { to: '/business/customers/cards', label: 'כרטיסי לקוח', icon: 'people' },
         { to: '/business/people', label: 'אנשים', icon: 'people', mobile: true },
         { to: '/business/people/review', label: 'שיוכים לבדיקה', icon: 'review' },
         { to: '/business/leads', label: 'לידים', icon: 'leads', mobile: true },

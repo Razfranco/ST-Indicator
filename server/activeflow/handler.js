@@ -2,10 +2,10 @@ import { timingSafeEqual } from 'node:crypto'
 import { waitUntil } from '@vercel/functions'
 import { serverEnv } from '../mentoring-ai/env.js'
 import { jsonError } from '../mentoring-ai/http.js'
-import { fetchActiveflowPage, mapActiveflowPage } from './client.js'
+import { fetchActiveflowClients, readPaidActiveflowClient } from './client.js'
 
 const fields = ['added', 'updated', 'clients_linked', 'clients_unmatched', 'error_count']
-const WRITE_BATCH_SIZE = 25
+const CLIENT_BATCH_SIZE = 4
 const resumableErrors = new Set(['time_budget', 'crm_unavailable', 'crm_rate_limit', 'database_timeout', 'database_unavailable'])
 const crmErrors = new Set(['crm_auth', 'crm_unavailable', 'crm_rate_limit', 'crm_response_invalid'])
 
@@ -55,48 +55,57 @@ function database(env, fetcher) {
 }
 
 export async function runActiveflowSync(runId, db, key, fetcher = fetch, budgetMs = 185000) {
-  const start = Date.now()
+  const deadline = Date.now() + budgetMs
   const totals = Object.fromEntries(fields.map(field => [field, 0]))
-  let kind = 'leads'
   let page = 1
+  let offset = 0
   let errorCode = null
   let complete = false
-  const save = (details) => db('crm_sync_runs?id=eq.' + encodeURIComponent(runId), 'PATCH', { ...totals, ...details })
+  const save = details => db('crm_sync_runs?id=eq.' + encodeURIComponent(runId), 'PATCH', { ...totals, ...details })
+  const ensureTime = () => {
+    if (Date.now() >= deadline) throw Error('time_budget')
+  }
+
   try {
-    const previous = (await db('crm_sync_runs?select=next_kind,next_page,error_code&finished_at=not.is.null&order=finished_at.desc&limit=1'))?.[0]
-    if (resumableErrors.has(previous?.error_code) && ['leads', 'clients'].includes(previous?.next_kind) &&
-      Number.isSafeInteger(previous?.next_page) && previous.next_page > 0) {
-      kind = previous.next_kind
+    const previous = (await db('crm_sync_runs?select=next_page,next_offset,error_code&scope=eq.paid_clients&finished_at=not.is.null&order=finished_at.desc&limit=1'))?.[0]
+    if (resumableErrors.has(previous?.error_code) && Number.isSafeInteger(previous.next_page) &&
+      previous.next_page > 0 && Number.isSafeInteger(previous.next_offset) && previous.next_offset >= 0) {
       page = previous.next_page
+      offset = previous.next_offset
     }
-    pages: while (Date.now() - start < budgetMs) {
-      const response = await fetchActiveflowPage(kind, page, key, fetcher)
-      const { mapped, errors } = mapActiveflowPage(kind, response.items)
-      totals.error_count += errors
-      for (let offset = 0; offset < mapped.length; offset += WRITE_BATCH_SIZE) {
-        if (Date.now() - start >= budgetMs) break pages
-        const counts = await db('rpc/apply_activeflow_page', 'POST', {
-          p_kind: kind, p_items: mapped.slice(offset, offset + WRITE_BATCH_SIZE),
-        })
-        for (const field of fields) totals[field] += counts[field]
+    while (true) {
+      ensureTime()
+      const response = await fetchActiveflowClients(page, key, fetcher)
+      for (; offset < response.items.length;) {
+        ensureTime()
+        const records = response.items.slice(offset, offset + CLIENT_BATCH_SIZE)
+        const results = await Promise.allSettled(records.map(record => readPaidActiveflowClient(record, key, fetcher, ensureTime)))
+        const error = results.find(result => result.status === 'rejected' && result.reason.message !== 'invalid_record')
+        if (error) throw error.reason
+        const clients = results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])
+        if (clients.length) {
+          const counts = await db('rpc/apply_activeflow_paid_clients', 'POST', { p_clients: clients })
+          for (const field of fields) totals[field] += counts[field]
+        }
+        totals.error_count += results.filter(result => result.status === 'rejected').length
+        offset += records.length
+        await save({ next_kind: 'clients', next_page: page, next_offset: offset })
       }
-      if (response.more) page++
-      else if (kind === 'leads') { kind = 'clients'; page = 1 }
-      else { complete = true; break }
-      await save({ next_kind: kind, next_page: page })
+      if (!response.more) { complete = true; break }
+      page++
+      offset = 0
     }
-    if (!complete) errorCode = 'time_budget'
-    else if (totals.error_count) errorCode = 'items_failed'
+    if (totals.error_count) errorCode = 'items_failed'
   } catch (error) {
-    errorCode = crmErrors.has(error.message) ? error.message :
+    errorCode = crmErrors.has(error.message) || error.message === 'time_budget' ? error.message :
       error.message === 'database_timeout' || error.name === 'TimeoutError' ? 'database_timeout' : 'database_unavailable'
-    totals.error_count++
+    if (errorCode !== 'time_budget') totals.error_count++
   }
   const resumable = resumableErrors.has(errorCode)
   const status = !errorCode ? 'success' : complete || errorCode === 'time_budget' ? 'partial' : 'failed'
   await save({
     status, error_code: errorCode, finished_at: new Date().toISOString(),
-    next_kind: resumable ? kind : null, next_page: resumable ? page : null,
+    next_kind: resumable ? 'clients' : null, next_page: resumable ? page : null, next_offset: resumable ? offset : null,
   })
 }
 
@@ -116,7 +125,7 @@ export async function handleActiveflowSync(req, env = activeflowEnv(), fetcher =
       return jsonError(403, 'forbidden')
     if (!env.serviceKey || !env.crmKey) return jsonError(503, 'not_configured')
     const db = database(env, fetcher)
-    const id = await db('rpc/start_activeflow_sync', 'POST', {})
+    const id = await db('rpc/start_activeflow_client_sync', 'POST', {})
     if (!id) return jsonError(409, 'already_running')
     const task = runActiveflowSync(id, db, env.crmKey, fetcher).catch(() => {
       // The next run marks interrupted attempts as failed. Keep secrets and payloads out of logs.

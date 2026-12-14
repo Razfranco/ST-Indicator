@@ -83,6 +83,8 @@ export type ActiveflowClient = {
   crm_status: string | null
   crm_source: string | null
   crm_synced_at: string
+  purchased_products: string[]
+  paid_purchase_verified: boolean
 }
 
 /** תוצאת ניסיון למימוש קופון מהאתר (הרשומה עצמה נשמרת באתר) */

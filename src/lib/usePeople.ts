@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
+import { readAllPages } from './supabasePages'
 import type { Person, PersonLink, PersonMatchSuggestion } from '../types/people.types'
 import type { WebsiteOrder, WebsiteTrial } from './useWebsitePurchases'
 import type { PersonRecords } from './personProfile'
@@ -12,22 +13,31 @@ export function usePeopleDirectory() {
   const [suggestions, setSuggestions] = useState<PersonMatchSuggestion[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const activeRequest = useRef<AbortController | null>(null)
 
   const reload = useCallback(async () => {
-    const [p, l, s] = await Promise.all([
-      supabase.from('people').select('*').order('full_name'),
-      supabase.from('person_links').select('*'),
-      supabase.from('person_match_suggestions').select('*').is('resolved_at', null),
-    ])
-    const failed = p.error ?? l.error ?? s.error
-    if (failed) setError(failed.message.includes('does not exist') ? 'יש להריץ את מיגרציה 0030 ב-Supabase.' : failed.message)
-    else {
-      setPeople(p.data ?? [])
-      setLinks(l.data ?? [])
-      setSuggestions(s.data ?? [])
+    activeRequest.current?.abort()
+    const controller = new AbortController()
+    activeRequest.current = controller
+    const signal = controller.signal
+    try {
+      const [p, l, s] = await Promise.all([
+        readAllPages((from, to) => supabase.from('people').select('*').order('full_name').order('id').range(from, to).abortSignal(signal)),
+        readAllPages((from, to) => supabase.from('person_links').select('*').order('id').range(from, to).abortSignal(signal)),
+        readAllPages((from, to) => supabase.from('person_match_suggestions').select('*').is('resolved_at', null).order('id').range(from, to).abortSignal(signal)),
+      ])
+      if (signal.aborted) return
+      setPeople(p)
+      setLinks(l)
+      setSuggestions(s)
       setError(null)
+    } catch (err) {
+      if (signal.aborted) return
+      const message = (err as Error).message
+      setError(message.includes('does not exist') ? 'יש להריץ את מיגרציה 0030 ב-Supabase.' : message)
+    } finally {
+      if (!signal.aborted) setLoading(false)
     }
-    setLoading(false)
   }, [])
 
   useEffect(() => {
@@ -37,11 +47,12 @@ export function usePeopleDirectory() {
       .channel(`person-links-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'person_links' }, () => {
         window.clearTimeout(timer)
-        timer = window.setTimeout(() => void reload(), 400)
+        timer = window.setTimeout(() => void reload(), 1000)
       })
       .subscribe()
     return () => {
       window.clearTimeout(timer)
+      activeRequest.current?.abort()
       void supabase.removeChannel(channel)
     }
   }, [reload])
@@ -108,6 +119,7 @@ export const sourceLabel: Record<PersonLink['source_type'], string> = {
   website_order: 'רכישה באתר',
   website_trial: 'ניסיון מקופון',
   crm_lead: 'ליד CRM',
+  crm_client: 'לקוח CRM',
 }
 
 export function sourcePath(link: PersonLink): string | null {

@@ -107,7 +107,7 @@ export type Database = {
         Relationships: []
       }
       crm_sync_runs: {
-        Row: CrmSyncRun
+        Row: CrmSyncRun & { scope: 'legacy_leads' | 'paid_clients'; next_offset: number | null }
         Insert: never
         Update: never
         Relationships: []
@@ -262,6 +262,7 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      customer_card_tracks: { Args: Record<PropertyKey, never>; Returns: { id: string; person_id: string; name: string }[] }
       create_business_recording: {
         Args: { p_id: string; p_title: string; p_purpose: string; p_focus: string; p_extension: string; p_bytes: number; p_consent: boolean }
         Returns: string

@@ -28,6 +28,9 @@ const AiSettingsPage = lazy(() => import('./pages/mentoring/AiSettingsPage').the
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const ReportPage = lazy(() => import('./pages/ReportPage').then((m) => ({ default: m.ReportPage })))
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
+const CustomerCardsPage = lazy(() =>
+  import('./pages/business/CustomerCardsPage').then((m) => ({ default: m.CustomerCardsPage })),
+)
 const CustomersPage = lazy(() =>
   import('./pages/business/CustomersPage').then((m) => ({ default: m.CustomersPage })),
 )
@@ -226,6 +229,7 @@ function App() {
           <Route path="/business/people" element={businessPage(<PeoplePage />)} />
           <Route path="/business/people/review" element={businessPage(<LinkReviewPage />)} />
           <Route path="/business/people/:id" element={businessPage(<PersonPage />)} />
+          <Route path="/business/customers/cards" element={businessPage(<CustomerCardsPage />)} />
           <Route path="/business/customers" element={businessPage(<CustomersPage />)} />
           <Route path="/business/customers/new" element={businessPage(<CustomerFormPage />)} />
           <Route path="/business/customers/:id/edit" element={businessPage(<CustomerFormPage />)} />

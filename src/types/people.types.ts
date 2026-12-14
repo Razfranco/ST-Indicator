@@ -1,4 +1,4 @@
-export type PersonSourceType = 'lead' | 'customer' | 'student' | 'website_order' | 'website_trial' | 'crm_lead'
+export type PersonSourceType = 'lead' | 'customer' | 'student' | 'website_order' | 'website_trial' | 'crm_lead' | 'crm_client'
 export type PersonLinkMethod = 'new' | 'auto' | 'manual'
 
 export type Person = {
