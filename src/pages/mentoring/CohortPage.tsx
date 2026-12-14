@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '../../components/ui/alert'
 import { Skeleton } from '../../components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { toast } from '../../components/ui/toast'
+import { CohortHomework } from './CohortHomework'
 
 function localNow() {
   const d = new Date(), pad = (n: number) => String(n).padStart(2, '0')
@@ -147,6 +148,9 @@ export function CohortPage() {
           </form>
         )}
       </Section>
+
+      <CohortHomework cohortId={detail.cohort.id} enrollments={enrollments} canEdit={canManageSessions}
+        nameOf={en => detail.students.get(en.student_id)?.display_name ?? 'תלמיד של מנטור אחר'} />
 
       <Section title={`מפגשים (${sessions.length})`}>
         <ul className="divide-y divide-border">
