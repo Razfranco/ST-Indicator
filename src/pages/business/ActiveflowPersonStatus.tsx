@@ -17,12 +17,14 @@ export function ActiveflowPersonStatus({ clientIds }: { clientIds: string[] }) {
     return () => controller.abort()
   }, [idsKey])
 
-  const clients = data?.key === idsKey ? data.clients : []
+  // עסקה שנסגרה בלי תשלום לא מוצגת כסטטוס; המסלול נוסף ידנית בכרטיס.
+  const clients = (data?.key === idsKey ? data.clients : [])
+    .filter(client => client.paid_purchase_verified || client.purchased_products.length)
   if (!clients.length) return null
   return <section aria-label="נתוני ActiveFlow" className="space-y-2 border-t pt-3 text-sm">
     <h3 className="font-medium">ActiveFlow CRM</h3>
     {clients.map(client => <div key={client.crm_id} className="flex flex-wrap items-center gap-2">
-      <Badge variant="outline">{client.paid_purchase_verified ? 'רכישה ששולמה' : 'עסקה שנסגרה'}</Badge>
+      {client.paid_purchase_verified && <Badge variant="outline">רכישה ששולמה</Badge>}
       {client.purchased_products.map(product => <Badge key={product} variant="outline">{product}</Badge>)}
     </div>)}
   </section>
