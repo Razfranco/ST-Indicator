@@ -15,10 +15,9 @@ test('removeVat keeps net + vat equal to the gross amount', () => {
   }
 })
 
-test('billingAmountAndNote stores the net amount and records the gross in the note when VAT is removed', async () => {
+test('billingAmountAndNote stores the net amount and the VAT separately, keeping the note clean', async () => {
   const { billingAmountAndNote } = await import('../src/lib/vat.ts')
-  assert.deepEqual(billingAmountAndNote(1180, true, ' hyp '), { amount: 1000, billing_note: 'hyp · הוזן 1,180 ₪ כולל מע״מ, נוכה מע״מ 18%' })
-  assert.deepEqual(billingAmountAndNote(1180, true, ''), { amount: 1000, billing_note: 'הוזן 1,180 ₪ כולל מע״מ, נוכה מע״מ 18%' })
-  assert.deepEqual(billingAmountAndNote(767, false, 'hyp'), { amount: 767, billing_note: 'hyp' })
-  assert.deepEqual(billingAmountAndNote(767, false, '  '), { amount: 767, billing_note: null })
+  assert.deepEqual(billingAmountAndNote(1180, true, ' hyp '), { amount: 1000, vat_amount: 180, billing_note: 'hyp' })
+  assert.deepEqual(billingAmountAndNote(2300, true, ''), { amount: 1949.15, vat_amount: 350.85, billing_note: null })
+  assert.deepEqual(billingAmountAndNote(767, false, 'hyp'), { amount: 767, vat_amount: 0, billing_note: 'hyp' })
 })

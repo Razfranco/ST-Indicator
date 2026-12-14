@@ -34,12 +34,13 @@ export function VatToggle({ checked, amount, onChange }: { checked: boolean; amo
 type Draft = { amount: string; plan_cost: string; billing_month: string; billing_note: string; is_recurring_monthly: boolean; includes_vat: boolean }
 
 const draftFrom = (b: CustomerBilling | null): Draft => ({
-  amount: b ? String(b.amount) : '',
+  // חיוב שנוכה ממנו מע״מ נפתח עם הסכום המקורי והתיבה מסומנת, כך ששמירה בלי שינוי לא משנה דבר.
+  amount: b ? String(Math.round((b.amount + Number(b.vat_amount ?? 0)) * 100) / 100) : '',
   plan_cost: b ? String(b.plan_cost) : '',
   billing_month: b?.billing_month.slice(0, 7) ?? '',
   billing_note: b?.billing_note ?? '',
   is_recurring_monthly: b?.is_recurring_monthly ?? false,
-  includes_vat: false,
+  includes_vat: Number(b?.vat_amount ?? 0) > 0,
 })
 
 /** עריכת חיוב קיים. אותה רשומה מוצגת בתזרים ובהיסטוריית החיובים של הלקוח. */

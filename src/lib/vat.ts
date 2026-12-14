@@ -8,13 +8,8 @@ export function removeVat(gross: number, percent = VAT_PERCENT): { net: number; 
   return { net: netCents / 100, vat: (grossCents - netCents) / 100 }
 }
 
-/** סכום והערה לשמירת חיוב: כשהסכום כולל מע״מ, נשמר הנטו והסכום המקורי מתועד בהערה */
+/** סכום, מע״מ והערה לשמירת חיוב: כשהסכום כולל מע״מ, נשמר הנטו והמע״מ נשמר בנפרד */
 export function billingAmountAndNote(amount: number, includesVat: boolean, note: string) {
-  const vatNote = includesVat
-    ? `הוזן ${amount.toLocaleString('en-US')} ₪ כולל מע״מ, נוכה מע״מ ${VAT_PERCENT}%`
-    : null
-  return {
-    amount: includesVat ? removeVat(amount).net : amount,
-    billing_note: [note.trim(), vatNote].filter(Boolean).join(' · ') || null,
-  }
+  const { net, vat } = includesVat ? removeVat(amount) : { net: amount, vat: 0 }
+  return { amount: net, vat_amount: vat, billing_note: note.trim() || null }
 }

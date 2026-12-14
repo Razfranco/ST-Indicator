@@ -36,6 +36,8 @@ export type CustomerBilling = {
   billing_note: string | null
   is_recurring_monthly: boolean
   plan_cost: number
+  /** מע״מ שנוכה מהסכום שהוזן; amount הוא הסכום ללא מע״מ שנכנס לתזרים */
+  vat_amount: number
 }
 
 export type CustomerBillingInsert = Omit<CustomerBilling, 'id' | 'created_at'> &

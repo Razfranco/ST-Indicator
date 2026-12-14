@@ -72,6 +72,7 @@ export function CashflowPage() {
     () => billings.filter((b) => monthKeyOf(b.billing_month) === selectedMonthKey),
     [billings, selectedMonthKey],
   )
+  const selectedBillingsVat = selectedBillings.reduce((sum, b) => sum + Number(b.vat_amount ?? 0), 0)
   const selectedReceipts = receipts.filter((receipt) => receipt.month === selectedMonthKey)
   const selectedExpenses = useMemo(
     () => expenses.filter((e) => monthKeyOf(e.expense_month) === selectedMonthKey),
@@ -186,11 +187,13 @@ export function CashflowPage() {
           <p className="py-3 text-center text-sm text-muted-foreground">אין חיובים בחודש זה.</p>
         ) : (
           <div className="mb-4 overflow-x-auto rounded-lg border border-border">
-            <Table className="min-w-[560px]">
+            <Table className="min-w-[860px]">
               <TableHeader className="bg-muted/60">
                 <TableRow>
                   <TableHead>לקוח</TableHead>
-                  <TableHead>סכום</TableHead>
+                  <TableHead>סכום כולל מע״מ</TableHead>
+                  <TableHead>ניכוי מע״מ (18%)</TableHead>
+                  <TableHead>לתזרים ללא מע״מ</TableHead>
                   <TableHead>עלות מסלול</TableHead>
                   <TableHead>רווח</TableHead>
                   <TableHead>הערה</TableHead>
@@ -215,8 +218,14 @@ export function CashflowPage() {
                           </Badge>
                         )}
                       </TableCell>
+                      <TableCell className="text-muted-foreground" dir="ltr">
+                        {formatILS(b.amount + Number(b.vat_amount ?? 0), 2)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground" dir="ltr">
+                        {formatILS(-Number(b.vat_amount ?? 0), 2)}
+                      </TableCell>
                       <TableCell className="text-foreground" dir="ltr">
-                        {formatILS(b.amount)}
+                        {formatILS(b.amount, 2)}
                       </TableCell>
                       <TableCell className="text-muted-foreground" dir="ltr">
                         {formatILS(-b.plan_cost)}
@@ -245,8 +254,14 @@ export function CashflowPage() {
               <TableFooter>
                 <TableRow>
                   <TableCell className="text-foreground">סה״כ</TableCell>
+                  <TableCell className="text-muted-foreground" dir="ltr">
+                    {formatILS(selected.income - selected.websiteIncome + selectedBillingsVat, 2)}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground" dir="ltr">
+                    {formatILS(-selectedBillingsVat, 2)}
+                  </TableCell>
                   <TableCell className="text-positive" dir="ltr">
-                    {formatILS(selected.income - selected.websiteIncome)}
+                    {formatILS(selected.income - selected.websiteIncome, 2)}
                   </TableCell>
                   <TableCell className="text-muted-foreground" dir="ltr">
                     {formatILS(-selected.planCost)}
