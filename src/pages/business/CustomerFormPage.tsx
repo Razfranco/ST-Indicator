@@ -4,6 +4,8 @@ import { useNavigate, useParams, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../context/AuthContext'
 import { useCustomerBillings } from '../../lib/useCustomerBillings'
+import { billingAmountAndNote } from '../../lib/vat'
+import { BillingEditPanel, VatToggle } from './BillingEditPanel'
 import { daysUntil, dateInNDays, isLiveTrackPlan, todayDateString } from '../../lib/businessStats'
 import { ShieldAlert, Snowflake } from 'lucide-react'
 import { Section, Field, inputClass } from '../../components/BusinessFormControls'
@@ -23,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
-import type { CustomerStatus } from '../../types/business.types'
+import type { CustomerBilling, CustomerStatus } from '../../types/business.types'
 
 const STATUSES: CustomerStatus[] = ['active', 'paused', 'cancelled']
 const statusLabel: Record<CustomerStatus, string> = {
@@ -78,6 +80,7 @@ interface BillingFormState {
   billing_note: string
   is_recurring_monthly: boolean
   plan_cost: string
+  includes_vat: boolean
 }
 
 function currentMonthInput(): string {
@@ -91,6 +94,7 @@ const initialBillingState: BillingFormState = {
   billing_note: '',
   is_recurring_monthly: false,
   plan_cost: '',
+  includes_vat: false,
 }
 
 export function CustomerFormPage() {
@@ -110,6 +114,7 @@ export function CustomerFormPage() {
   const [billingErrorMsg, setBillingErrorMsg] = useState<string | null>(null)
   const [deletingBillingId, setDeletingBillingId] = useState<string | null>(null)
   const [confirmDeleteBillingId, setConfirmDeleteBillingId] = useState<string | null>(null)
+  const [editingBilling, setEditingBilling] = useState<CustomerBilling | null>(null)
 
   useEffect(() => {
     if (!isEditing || !id) return
@@ -339,9 +344,8 @@ export function CustomerFormPage() {
 
     const { error } = await supabase.from('customer_billings').insert({
       customer_id: id,
-      amount: Number(billingForm.amount),
+      ...billingAmountAndNote(Number(billingForm.amount), billingForm.includes_vat, billingForm.billing_note),
       billing_month: `${billingForm.billing_month}-01`,
-      billing_note: billingForm.billing_note || null,
       is_recurring_monthly: billingForm.is_recurring_monthly,
       plan_cost: Number(billingForm.plan_cost),
     })
@@ -681,7 +685,15 @@ export function CustomerFormPage() {
                           {profit.toLocaleString('en-US')} ₪
                         </TableCell>
                         <TableCell className="text-muted-foreground">{b.billing_note ?? '—'}</TableCell>
-                        <TableCell className="text-left">
+                        <TableCell className="text-left whitespace-nowrap">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setEditingBilling(b)}
+                            className="text-muted-foreground hover:text-primary"
+                          >
+                            עריכה
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -746,6 +758,11 @@ export function CustomerFormPage() {
                 </label>
               </Field>
             </div>
+            <VatToggle
+              checked={billingForm.includes_vat}
+              amount={billingForm.amount}
+              onChange={(v) => updateBilling('includes_vat', v)}
+            />
             <Field label="הערת חיוב">
               <input
                 type="text"
@@ -761,6 +778,8 @@ export function CustomerFormPage() {
           </form>
         </Section>
       )}
+
+      <BillingEditPanel billing={editingBilling} onClose={() => setEditingBilling(null)} />
 
       <AlertDialog open={confirmDeleteBillingId != null} onOpenChange={(next: boolean) => !next && setConfirmDeleteBillingId(null)}>
         <AlertDialogContent>

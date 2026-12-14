@@ -16,6 +16,8 @@ import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertDescription } from '../../components/ui/alert'
+import { BillingEditPanel } from './BillingEditPanel'
+import type { CustomerBilling } from '../../types/business.types'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 
 const now = new Date()
@@ -28,6 +30,7 @@ export function CashflowPage() {
   const { fixedExpenses, loading: loadingFixed, error: fixedError } = useFixedExpenses()
   const { orders, loading: loadingWebsite, error: websiteError, refresh: refreshWebsite } = useWebsitePurchases()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [editingBilling, setEditingBilling] = useState<CustomerBilling | null>(null)
 
   const [year, setYear] = useState(() => Number(searchParams.get('year')) || now.getFullYear())
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -191,6 +194,7 @@ export function CashflowPage() {
                   <TableHead>עלות מסלול</TableHead>
                   <TableHead>רווח</TableHead>
                   <TableHead>הערה</TableHead>
+                  <TableHead><span className="sr-only">פעולות</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -224,6 +228,16 @@ export function CashflowPage() {
                         {formatILS(profit)}
                       </TableCell>
                       <TableCell className="text-muted-foreground">{b.billing_note ?? '—'}</TableCell>
+                      <TableCell className="text-left">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setEditingBilling(b)}
+                          className="text-muted-foreground hover:text-primary"
+                        >
+                          עריכה
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   )
                 })}
@@ -241,11 +255,17 @@ export function CashflowPage() {
                     {formatILS(selected.income - selected.websiteIncome - selected.planCost)}
                   </TableCell>
                   <TableCell></TableCell>
+                  <TableCell></TableCell>
                 </TableRow>
               </TableFooter>
             </Table>
           </div>
         )}
+        <BillingEditPanel
+          billing={editingBilling}
+          customerName={editingBilling ? customerNameById.get(editingBilling.customer_id) : undefined}
+          onClose={() => setEditingBilling(null)}
+        />
 
         <h3 className="mt-2 mb-2 text-xs font-semibold tracking-wide text-muted-foreground">רכישות מהאתר</h3>
         <p className="mb-2 text-xs text-muted-foreground">
