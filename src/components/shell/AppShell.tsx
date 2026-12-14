@@ -16,13 +16,13 @@ import { navIcons } from './navIcons'
 
 function Brand({ compact }: { compact?: boolean }) {
   return (
-    <Link to="/home" className="flex items-center gap-2.5 rounded-md px-2 focus-visible:outline-2 focus-visible:outline-sidebar-ring" aria-label="ST Indicator — מסך הבית">
+    <Link to="/home" className="flex items-center gap-2.5 rounded-md px-2 focus-visible:outline-2 focus-visible:outline-sidebar-ring" aria-label="Fin — מסך הבית">
       <span className="h-8 w-8 shrink-0 overflow-hidden rounded-md bg-white p-1">
         <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
       </span>
       {!compact && (
         <span className="flex flex-col leading-tight">
-          <span className="text-[15px] font-semibold text-white" dir="ltr">ST Indicator</span>
+          <span className="text-[15px] font-semibold text-white" dir="ltr">Fin</span>
           <span className="text-xs text-shell-muted">מערכת ניהול</span>
         </span>
       )}

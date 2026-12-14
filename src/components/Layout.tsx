@@ -26,7 +26,7 @@ export function Layout({ children, navItems }: { children: ReactNode; navItems: 
                 <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
               </div>
               <h1 className="font-heading text-lg font-semibold" dir="ltr">
-                ST Indicator
+                Fin
               </h1>
             </div>
             <Link

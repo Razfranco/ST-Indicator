@@ -46,7 +46,7 @@ export function PlatformSelectPage() {
           <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
         </div>
         <h1 className="font-heading text-xl font-semibold" dir="ltr">
-          ST Indicator
+          Fin
         </h1>
         <p className="text-sm text-muted-foreground">בחר/י פלטפורמה להמשך</p>
       </div>

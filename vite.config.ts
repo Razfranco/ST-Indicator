@@ -19,8 +19,8 @@ export default defineConfig({
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'ST Indicator',
-        short_name: 'ST Indicator',
+        name: 'Fin',
+        short_name: 'Fin',
         description: 'מעקב ביצועים של אינדיקטור מסחר יומי',
         start_url: '/',
         scope: '/',

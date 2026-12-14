@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="94 82 276 258" role="img" aria-label="ST Indicator">
-<polygon points="215,204 322,89 287,216" fill="#83C7FF" stroke="#83C7FF" stroke-width="1.2" stroke-linejoin="round"/>
-<polygon points="128,281 215,204 255,281" fill="#002B74" stroke="#002B74" stroke-width="1.2" stroke-linejoin="round"/>
-<polygon points="215,204 287,216 255,281" fill="#004FDF" stroke="#004FDF" stroke-width="1.2" stroke-linejoin="round"/>
-<polygon points="287,216 311,281 255,281" fill="#0065F3" stroke="#0065F3" stroke-width="1.2" stroke-linejoin="round"/>
-<polyline points="102,330 160,309 210,317 262,290 315,300 354,270" fill="none" stroke="#0050DC" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<g fill="#FFFFFF" stroke="#0050DC" stroke-width="5">
-<circle cx="160" cy="309" r="7.5"/><circle cx="210" cy="317" r="7.5"/><circle cx="262" cy="290" r="7.5"/><circle cx="315" cy="300" r="7.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 95 400 380" role="img" aria-label="Fin">
+<polygon points="272,273 422,110 366,294" fill="#93C5FD"/>
+<polygon points="135,390 272,273 325,390" fill="#0C2A70"/>
+<polygon points="272,273 366,294 325,390" fill="#1D4ED8"/>
+<polygon points="366,294 402,390 325,390" fill="#2563EB"/>
+<polyline points="105,460 183,430 258,442 333,405 405,418 463,377" fill="none" stroke="#1D4ED8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#FFFFFF" stroke="#1D4ED8" stroke-width="6.5">
+<circle cx="183" cy="430" r="10"/><circle cx="258" cy="442" r="10"/><circle cx="333" cy="405" r="10"/><circle cx="405" cy="418" r="10"/>
 </g>
-<circle cx="354" cy="270" r="11" fill="#004FDF"/>
+<circle cx="463" cy="377" r="15.5" fill="#1D4ED8"/>
 </svg>

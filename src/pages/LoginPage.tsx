@@ -46,10 +46,10 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm p-6 shadow-lg">
         <div className="mx-auto mb-4 h-20 w-20 overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-border">
-          <img src="/logo-mark.svg" alt="Shark Trade Indicator" className="h-full w-full object-contain" />
+          <img src="/logo-mark.svg" alt="Fin" className="h-full w-full object-contain" />
         </div>
         <h1 className="mb-1 text-center font-heading text-2xl font-semibold text-foreground" dir="ltr">
-          ST Indicator
+          Fin
         </h1>
         <p className="mb-6 text-center text-sm text-muted-foreground">
           {mode === 'signin' ? 'התחברות לחשבון שלך' : 'יצירת חשבון חדש'}

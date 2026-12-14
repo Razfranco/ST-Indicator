@@ -189,7 +189,7 @@ export function ReportPage() {
 
         <div className="mb-6 text-center">
           <h3 className="font-heading text-lg font-semibold text-foreground">
-            דוח מסחר {PERIOD_LABELS[periodMode]} — ST Indicator
+            דוח מסחר {PERIOD_LABELS[periodMode]} — Fin
           </h3>
           <p className="mt-1 text-sm text-muted-foreground" dir="ltr">
             {rangeLabel}

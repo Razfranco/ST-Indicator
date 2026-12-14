@@ -119,7 +119,7 @@ input[type="datetime-local"] {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* ST Indicator — Ledger: בסיס אפור-כחלחל קר, נייבי לתפריט, כחול אחד לפעולות.
+/* Fin — Ledger: בסיס אפור-כחלחל קר, נייבי לתפריט, כחול אחד לפעולות.
    כל הערכים עברו בדיקת ניגודיות WCAG AA — ראו DESIGN.md לפני שינוי. */
 :root {
   --background: #F4F6F9;
