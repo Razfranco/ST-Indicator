@@ -85,6 +85,7 @@ export type ActiveflowClient = {
   crm_synced_at: string
   purchased_products: string[]
   paid_purchase_verified: boolean
+  closed_deal_verified: boolean
 }
 
 /** תוצאת ניסיון למימוש קופון מהאתר (הרשומה עצמה נשמרת באתר) */

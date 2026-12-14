@@ -19,10 +19,10 @@ test('anonymous and mentoring-only users cannot run the synchronization', async 
 test('imports only paid customers and reads products from sale items and verified customer fields', async () => {
   const db = vi.fn(async (path: string, _method?: string, data?: unknown) => {
     if (path.startsWith('crm_sync_runs?select=')) return []
-    if (path === 'rpc/apply_activeflow_paid_clients') {
+    if (path === 'rpc/apply_activeflow_verified_clients') {
       expect(data).toEqual({ p_clients: [{
         crm_id: 'paid', full_name: 'לקוח בדיקה', phone: null, email: 'synthetic@example.test',
-        source: null, crm_status: 'active', purchased_products: expect.arrayContaining(['קורס סווינג פרונטלי', 'ליווי אישי', 'מוצר דוגמה']),
+        source: null, crm_status: 'active', evidence: 'paid_sale', purchased_products: expect.arrayContaining(['קורס סווינג פרונטלי', 'ליווי אישי', 'מוצר דוגמה']),
       }] })
       return { added: 1, updated: 0, clients_linked: 1, clients_unmatched: 0, error_count: 0 }
     }
@@ -33,6 +33,7 @@ test('imports only paid customers and reads products from sale items and verifie
     expect(init.method).toBe('GET')
     expect(new Headers(init.headers).get('X-API-Key')).toBe('fixture')
     switch (url.pathname.replace('/api/public/api/', '')) {
+      case 'leads': return page([])
       case 'clients': return page([{ id: 'paid' }, { id: 'unpaid' }])
       case 'clients/unpaid/sales': return page([{ id: 'draft-sale', status: 'draft' }])
       case 'clients/paid/sales':
@@ -48,12 +49,13 @@ test('imports only paid customers and reads products from sale items and verifie
   })
   await runActiveflowSync('run-fixture', db, 'fixture', fetcher)
   expect(db.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'success', added: 1, clients_linked: 1, error_count: 0 })
-  expect(fetcher.mock.calls.some(([url]) => url.pathname.includes('/leads'))).toBe(false)
+  const leadReads = fetcher.mock.calls.filter(([url]) => url.pathname.endsWith('/leads'))
+  expect(leadReads.every(([url]) => ['closed_won', 'נסגרה עסקה (אך לא פעיל כרגע)'].includes(url.searchParams.get('status') ?? ''))).toBe(true)
 })
 
 test('resumes after an already committed group when the following CRM request is rate limited', async () => {
   const db = vi.fn(async (path: string, _method?: string, _data?: unknown) => {
-    if (path.startsWith('crm_sync_runs?select=')) return [{ next_page: 2, next_offset: 4, error_code: 'time_budget' }]
+    if (path.startsWith('crm_sync_runs?select=')) return [{ next_kind: 'clients', next_page: 2, next_offset: 4, error_code: 'time_budget' }]
     return null
   })
   const fetcher = vi.fn(async (url: URL) => {
@@ -69,4 +71,28 @@ test('resumes after an already committed group when the following CRM request is
   expect(db.mock.calls.at(-1)?.[2]).toMatchObject({
     status: 'failed', error_count: 1, error_code: 'crm_rate_limit', next_page: 2, next_offset: 4,
   })
+})
+
+test('accepts exactly the approved closed statuses and looks for a course on linked CRM records', async () => {
+  const { approvedLeadStatuses, enrichClosedActiveflowLead, mapClosedActiveflowLead } = await import('../../server/activeflow/client.js')
+  const won = { id: 'won-fixture', name: 'אדם לדוגמה', status: 'closed_won', phone: '0505550123' }
+  const closed = { id: 'closed-fixture', name: 'לקוח לדוגמה', status: approvedLeadStatuses.closed_deal,
+    serviceType: 'קורס סווינג פרונטלי' }
+  expect(mapClosedActiveflowLead(won, approvedLeadStatuses.closed_won)).toMatchObject({
+    crm_id: 'lead:won-fixture', evidence: 'closed_deal', purchased_products: [],
+  })
+  expect(mapClosedActiveflowLead(closed, approvedLeadStatuses.closed_deal)).toMatchObject({
+    crm_id: 'lead:closed-fixture', purchased_products: ['קורס סווינג פרונטלי'],
+  })
+  expect(mapClosedActiveflowLead({ ...won, status: 'closed_lost' }, approvedLeadStatuses.closed_won)).toBeNull()
+  const fetcher = vi.fn(async (url: URL) => {
+    if (url.pathname.endsWith('/leads/won-fixture')) return Response.json({ data: { notes: 'מעוניין באינדיקטור' } })
+    if (url.pathname.endsWith('/clients/client-fixture')) {
+      return Response.json({ data: { customFields: { 'שם הקורס': 'קורס אופציות' } } })
+    }
+    throw Error('Unexpected CRM request')
+  })
+  expect(await enrichClosedActiveflowLead(won, approvedLeadStatuses.closed_won,
+    [{ id: 'client-fixture', name: 'אדם לדוגמה', phone: '+972505550123' }], 'fixture', fetcher, () => {}))
+    .toMatchObject({ crm_id: 'lead:won-fixture', purchased_products: ['קורס אופציות'] })
 })

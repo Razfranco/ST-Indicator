@@ -80,3 +80,22 @@ test('paid CRM clients link to the existing customer without creating a lead or 
     await db.close()
   }
 })
+
+test('verified closed deals add a person and course without marking a payment or writing a lead', async () => {
+  const db = await freshDb()
+  try {
+    const write = 'select public.apply_activeflow_verified_clients($1::jsonb) as counts'
+    const won = { crm_id: 'lead:closed-fixture', full_name: 'לקוח קורס', phone: '0505550111',
+      crm_status: 'closed_won', purchased_products: ['קורס סווינג פרונטלי'], evidence: 'closed_deal' }
+    assert.equal((await db.query(write, [JSON.stringify([won])])).rows[0].counts.added, 1)
+    assert.equal((await db.query(write, [JSON.stringify([won])])).rows[0].counts.added, 0)
+    await assert.rejects(db.query(write, [JSON.stringify([{ ...won, crm_status: 'new' }])]), /invalid_client/)
+    const { rows: [saved] } = await db.query(`select purchased_products,paid_purchase_verified,closed_deal_verified,
+      (select count(*)::int from public.people) as people, (select count(*)::int from public.leads) as leads
+      from activeflow_clients where crm_id = 'lead:closed-fixture'`)
+    assert.deepEqual(saved, { purchased_products: ['קורס סווינג פרונטלי'], paid_purchase_verified: false,
+      closed_deal_verified: true, people: 1, leads: 0 })
+  } finally {
+    await db.close()
+  }
+})

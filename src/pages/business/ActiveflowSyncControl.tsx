@@ -33,7 +33,7 @@ export function ActiveflowSyncControl({ onComplete }: { onComplete: () => void |
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const query = supabase.from('crm_sync_runs').select('id,started_at,finished_at,status,added,updated,clients_linked,clients_unmatched,error_count,error_code')
-      .eq('scope', 'paid_clients').order('started_at', { ascending: false }).limit(20)
+      .eq('scope', 'verified_customers').order('started_at', { ascending: false }).limit(20)
     const result = await (signal ? query.abortSignal(signal) : query)
     if (!signal?.aborted && !result.error) setRuns(result.data)
   }, [])
@@ -84,7 +84,7 @@ export function ActiveflowSyncControl({ onComplete }: { onComplete: () => void |
   const syncDate = latestSuccess?.finished_at
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
     <Button type="button" variant="outline" onClick={() => void synchronize()} disabled={submitting || running || checking}>
-      <RefreshCw className={running ? 'animate-spin' : undefined} />{running ? 'מסנכרן מ־CRM…' : 'סנכרון לקוחות ששילמו מ־CRM'}
+      <RefreshCw className={running ? 'animate-spin' : undefined} />{running ? 'מסנכרן לקוחות…' : 'סנכרון לקוחות מ־CRM'}
     </Button>
     <p aria-live="polite" className="text-sm text-muted-foreground">
       {syncDate ? `סונכרן לאחרונה ב־${new Date(syncDate).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}`

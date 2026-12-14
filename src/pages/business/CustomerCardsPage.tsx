@@ -49,7 +49,7 @@ export function CustomerCardsPage() {
       readAllPages((from, to) => supabase.from('course_cohorts')
         .select('id,course_type').order('id').range(from, to).abortSignal(signal)),
       readAllPages((from, to) => supabase.from('activeflow_clients')
-        .select('id:crm_id,purchased_products').eq('paid_purchase_verified', true)
+        .select('id:crm_id,purchased_products').or('paid_purchase_verified.eq.true,closed_deal_verified.eq.true')
         .order('crm_id').range(from, to).abortSignal(signal)),
       readAllPages((from, to) => supabase.rpc('customer_card_tracks').order('id').range(from, to).abortSignal(signal)),
     ]).then(([subscriptions, enrollments, cohorts, crmClients, tracks]) => {
@@ -103,7 +103,7 @@ export function CustomerCardsPage() {
                 {[person.phone_key, person.email].filter(Boolean).map(contact => <bdi key={contact} className="me-2">{contact}</bdi>)}
               </p>}
             </div>
-            {!products.length && <p className="text-sm text-muted-foreground">מוצר טרם זוהה ברכישה</p>}
+            {!products.length && <p className="text-sm text-muted-foreground">מוצר טרם זוהה ב־CRM</p>}
             <ul aria-label="מוצרים" className="flex flex-wrap gap-1.5">
               {products.map(product => <li key={product.label}>
                 <Badge variant="outline">

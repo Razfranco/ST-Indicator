@@ -107,7 +107,7 @@ export type Database = {
         Relationships: []
       }
       crm_sync_runs: {
-        Row: CrmSyncRun & { scope: 'legacy_leads' | 'paid_clients'; next_offset: number | null }
+        Row: CrmSyncRun & { scope: 'legacy_leads' | 'paid_clients' | 'verified_customers'; next_offset: number | null }
         Insert: never
         Update: never
         Relationships: []

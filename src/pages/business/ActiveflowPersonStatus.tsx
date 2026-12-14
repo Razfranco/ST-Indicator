@@ -10,7 +10,7 @@ export function ActiveflowPersonStatus({ clientIds }: { clientIds: string[] }) {
     const ids: string[] = JSON.parse(idsKey)
     if (!ids.length) return
     const controller = new AbortController()
-    void supabase.from('activeflow_clients').select('*').in('crm_id', ids).eq('paid_purchase_verified', true)
+    void supabase.from('activeflow_clients').select('*').in('crm_id', ids).or('paid_purchase_verified.eq.true,closed_deal_verified.eq.true')
       .order('crm_id').abortSignal(controller.signal).then(result => {
         if (!controller.signal.aborted && !result.error) setData({ key: idsKey, clients: result.data })
       })
@@ -22,7 +22,7 @@ export function ActiveflowPersonStatus({ clientIds }: { clientIds: string[] }) {
   return <section aria-label="נתוני ActiveFlow" className="space-y-2 border-t pt-3 text-sm">
     <h3 className="font-medium">ActiveFlow CRM</h3>
     {clients.map(client => <div key={client.crm_id} className="flex flex-wrap items-center gap-2">
-      <Badge variant="outline">לקוח עם רכישה ששולמה</Badge>
+      <Badge variant="outline">{client.paid_purchase_verified ? 'רכישה ששולמה' : 'עסקה שנסגרה'}</Badge>
       {client.purchased_products.map(product => <Badge key={product} variant="outline">{product}</Badge>)}
     </div>)}
   </section>
