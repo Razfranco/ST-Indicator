@@ -16,7 +16,7 @@ import { toast } from '../../components/ui/toast'
 import type { CourseEnrollment } from '../../types/people.types'
 import type { CourseAssignment, SubmissionStatus } from '../../types/journey.types'
 
-const formatDay = (d: string) => d.split('-').reverse().join('/')
+const formatDay = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('he-IL')
 
 const statusOptions: { value: SubmissionStatus | ''; label: string }[] = [
   { value: '', label: 'טרם סומן' },

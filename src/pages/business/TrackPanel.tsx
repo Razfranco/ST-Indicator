@@ -128,7 +128,7 @@ export function TrackPanel({ open, personId, editing, personTracks, onClose, onS
           <Field label="הרחבה של מסלול קודם" hint="אם הלקוח הרחיב מסלול שכבר לקח">
             <select value={draft.upgraded_from} onChange={e => set({ upgraded_from: e.target.value })} className={inputClass}>
               <option value="">לא, מסלול נפרד</option>
-              {others.map(t => <option key={t.id} value={t.id}>{t.track.name} · {t.started_on.split('-').reverse().join('/')}</option>)}
+              {others.map(t => <option key={t.id} value={t.id}>{t.track.name} · {new Date(t.started_on + 'T12:00:00').toLocaleDateString('he-IL')}</option>)}
             </select>
           </Field>
         )}

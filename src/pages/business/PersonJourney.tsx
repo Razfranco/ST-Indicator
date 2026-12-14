@@ -74,9 +74,9 @@ export function PersonJourney({ personId, records, mentorName }: {
       {data.error && <Alert variant="destructive"><AlertDescription>{data.error}</AlertDescription></Alert>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <KpiTile label="מקור הליד" value={leadSource || '—'} />
+        <KpiTile label="מקור הליד" value={<span className="text-lg">{leadSource || '—'}</span>} />
         <KpiTile label="מסלולים" value={tracks.length} hint={tracks.length ? tracks.map(t => t.track.name).join(', ') : 'לא הוזנו מסלולים'} />
-        <KpiTile label="מרצה / מנטור נוכחי" value={guide || '—'} />
+        <KpiTile label="מרצה / מנטור נוכחי" value={<span className="text-lg">{guide || '—'}</span>} />
         <KpiTile label="נוכחות" value={hasEnrollments ? `${att.attended}/${att.counted}` : '—'}
           hint={hasEnrollments ? (att.unmarked ? `${att.unmarked} מפגשים לא סומנו` : 'מתוך המפגשים שכבר היו') : 'לא השתתף בקורס פרונטלי'} />
         <KpiTile label="שיעורי בית" value={hasEnrollments ? `${hw.submitted}/${hw.counted}` : '—'}
