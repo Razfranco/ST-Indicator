@@ -1,7 +1,10 @@
 export function formatCurrency(value: number | null): string {
   if (value == null) return '—'
-  const sign = value > 0 ? '+' : ''
-  return `${sign}$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+  // עיגול חצי הרחק מאפס, כמו toLocaleString (-216.5 → -217)
+  const rounded = Math.sign(value) * Math.round(Math.abs(value))
+  if (rounded === 0) return '$0'
+  // סימן לפני המטבע: -$217 ולא $-217
+  return `${rounded > 0 ? '+' : '-'}$${Math.abs(rounded).toLocaleString('en-US')}`
 }
 
 /** לשימוש בפלטפורמת הניהול העסקי בלבד (שקלים) — formatCurrency נשאר לדולרים של מסחר */
@@ -67,4 +70,15 @@ export function formatDelta(pct: number | null): string {
   const rounded = Math.round(Math.abs(pct) * 10) / 10
   if (rounded === 0) return '0%'
   return `${pct > 0 ? '▲' : '▼'} ${rounded.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`
+}
+
+/** ערך מקוצר לצירי גרפים: 1.2K / 3.4M, עם יחידה ($ לפני, ₪ אחרי) */
+export function formatCompact(value: number, unit: '$' | '₪' | '' = ''): string {
+  const abs = Math.abs(value)
+  // הגבולות לפי הערך המעוגל, כדי ש-999.6 יוצג 1K ולא 1000
+  const n = abs >= 999_950 ? `${+(abs / 1e6).toFixed(1)}M` : abs >= 999.5 ? `${+(abs / 1e3).toFixed(1)}K` : `${Math.round(abs)}`
+  const sign = value < 0 && n !== '0' ? '-' : ''
+  if (unit === '$') return `${sign}$${n}`
+  if (unit === '₪') return `${sign}${n} ₪`
+  return `${sign}${n}`
 }

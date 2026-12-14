@@ -184,7 +184,7 @@ export function ReportPage() {
 
       <div ref={printableRef} className="relative rounded-xl border border-border bg-card p-6 shadow-sm">
         <div className="absolute top-4 right-4 h-10 w-10 overflow-hidden rounded-lg bg-white p-1 ring-1 ring-border">
-          <img src="/icons/icon-512.png" alt="" className="h-full w-full object-contain" />
+          <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
         </div>
 
         <div className="mb-6 text-center">
@@ -216,9 +216,9 @@ export function ReportPage() {
           <div className="rounded-lg border border-border bg-muted/40 p-3 text-center">
             <div className="text-xs text-muted-foreground">מספר עסקאות (מרוויחות / מפסידות / BE)</div>
             <div className="mt-1 text-lg font-semibold" dir="ltr">
-              <span className="text-primary">{resultCounts.win}</span>
+              <span className="text-positive">{resultCounts.win}</span>
               <span className="text-muted-foreground/60"> / </span>
-              <span className="text-destructive">{resultCounts.loss}</span>
+              <span className="text-negative">{resultCounts.loss}</span>
               <span className="text-muted-foreground/60"> / </span>
               <span className="text-muted-foreground">{resultCounts.breakeven}</span>
             </div>

@@ -7,7 +7,7 @@ import { useFixedExpenses } from '../../lib/useFixedExpenses'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { addWebsiteIncome, websiteReceipts } from '../../lib/websiteCashflow'
 import { computeYearCashflow, countFixedExpenseOccurrences, monthKeyOf } from '../../lib/businessStats'
-import { formatILS } from '../../lib/format'
+import { formatCompact, formatILS } from '../../lib/format'
 import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import { PageHeader } from '../../components/page/PageHeader'
 import { KpiGrid, KpiTile } from '../../components/page/KpiTile'
@@ -139,7 +139,7 @@ export function CashflowPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold">תזרים נטו לפי חודש · {year}</h2>
           <span className="text-xs text-muted-foreground">
-            סה״כ שנתי: <span className={`font-semibold tabular-nums ${yearNet > 0 ? 'text-primary' : yearNet < 0 ? 'text-destructive' : 'text-foreground'}`} dir="ltr">{formatILS(yearNet)}</span>
+            סה״כ שנתי: <span className={`font-semibold tabular-nums ${yearNet > 0 ? 'text-positive' : yearNet < 0 ? 'text-negative' : 'text-foreground'}`} dir="ltr">{formatILS(yearNet)}</span>
           </span>
         </div>
         <div className="grid grid-cols-12 items-stretch gap-1 sm:gap-2" role="group" aria-label="בחירת חודש">
@@ -153,16 +153,20 @@ export function CashflowPage() {
                 onClick={() => setSelectedMonth(m.monthIndex)}
                 aria-pressed={isSelected}
                 title={`${m.label}: ${m.hasData ? formatILS(m.net, 2) : 'אין נתונים'}`}
-                className={`group flex flex-col items-stretch gap-1 rounded-lg p-1 transition hover:bg-muted ${isSelected ? 'bg-primary/5 ring-1 ring-primary/40' : ''}`}
+                aria-label={`${m.label}: ${m.hasData ? formatILS(m.net) : 'אין נתונים'}`}
+                className={`group flex flex-col items-stretch gap-1 rounded-md p-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${isSelected ? 'bg-accent ring-1 ring-primary/40' : ''}`}
               >
                 <div className="flex h-20 items-end justify-center">
-                  {m.net > 0 && <span className={`w-full max-w-8 rounded-t-sm ${isSelected ? 'bg-primary' : 'bg-primary/50 group-hover:bg-primary/70'}`} style={{ height: `${pct}%` }} />}
+                  {m.net > 0 && <span className={`w-full max-w-8 rounded-t-[3px] ${isSelected ? 'bg-positive' : 'bg-positive/55 group-hover:bg-positive/80'}`} style={{ height: `${pct}%` }} />}
                 </div>
-                <div className="h-px bg-border" />
+                <div className="h-px bg-chart-axis/50" />
                 <div className="flex h-12 items-start justify-center">
-                  {m.net < 0 && <span className={`w-full max-w-8 rounded-b-sm ${isSelected ? 'bg-destructive' : 'bg-destructive/45 group-hover:bg-destructive/70'}`} style={{ height: `${pct}%` }} />}
+                  {m.net < 0 && <span className={`w-full max-w-8 rounded-b-[3px] ${isSelected ? 'bg-negative' : 'bg-negative/55 group-hover:bg-negative/80'}`} style={{ height: `${pct}%` }} />}
                 </div>
                 <span className={`text-center text-[11px] sm:text-xs ${isSelected ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{m.label}</span>
+                <span className={`hidden text-center text-[11px] tabular-nums lg:block ${m.net > 0 ? 'text-positive' : m.net < 0 ? 'text-negative' : 'text-muted-foreground'}`} dir="ltr" aria-hidden>
+                  {m.hasData ? formatCompact(m.net, '₪') : '—'}
+                </span>
               </button>
             )
           })}
@@ -214,7 +218,7 @@ export function CashflowPage() {
                         {formatILS(-b.plan_cost)}
                       </TableCell>
                       <TableCell
-                        className={`font-medium ${profit >= 0 ? 'text-primary' : 'text-destructive'}`}
+                        className={`font-medium ${profit >= 0 ? 'text-positive' : 'text-negative'}`}
                         dir="ltr"
                       >
                         {formatILS(profit)}
@@ -227,7 +231,7 @@ export function CashflowPage() {
               <TableFooter>
                 <TableRow>
                   <TableCell className="text-foreground">סה״כ</TableCell>
-                  <TableCell className="text-primary" dir="ltr">
+                  <TableCell className="text-positive" dir="ltr">
                     {formatILS(selected.income - selected.websiteIncome)}
                   </TableCell>
                   <TableCell className="text-muted-foreground" dir="ltr">
@@ -283,7 +287,7 @@ export function CashflowPage() {
                   <TableCell colSpan={4}>סה״כ רכישות מהאתר</TableCell>
                   <TableCell dir="ltr">{formatILS(selected.websiteGross, 2)}</TableCell>
                   <TableCell dir="ltr">{formatILS(-selected.websiteVat, 2)}</TableCell>
-                  <TableCell className="text-primary" dir="ltr">{formatILS(selected.websiteIncome, 2)}</TableCell>
+                  <TableCell className="text-positive" dir="ltr">{formatILS(selected.websiteIncome, 2)}</TableCell>
                 </TableRow>
               </TableFooter>
             </Table>

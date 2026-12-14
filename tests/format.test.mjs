@@ -36,3 +36,25 @@ test('formatDelta shows arrow, sign-free magnitude and one decimal max', () => {
   assert.equal(formatDelta(0), '0%')
   assert.equal(formatDelta(null), '—')
 })
+
+test('formatCompact: קיצור לצירים', async () => {
+  const { formatCompact } = await import('../src/lib/format.ts')
+  assert.equal(formatCompact(0, '$'), '$0')
+  assert.equal(formatCompact(950, '$'), '$950')
+  assert.equal(formatCompact(1250, '$'), '$1.3K')
+  assert.equal(formatCompact(-1200, '₪'), '-1.2K ₪')
+  assert.equal(formatCompact(2_000_000), '2M')
+  assert.equal(formatCompact(-0.2, '₪'), '0 ₪')
+  assert.equal(formatCompact(999.6), '1K')
+  assert.equal(formatCompact(999_960), '1M')
+})
+
+test('formatCurrency: סימן לפני הדולר', async () => {
+  const { formatCurrency } = await import('../src/lib/format.ts')
+  assert.equal(formatCurrency(-217), '-$217')
+  assert.equal(formatCurrency(4768), '+$4,768')
+  assert.equal(formatCurrency(-0.3), '$0')
+  assert.equal(formatCurrency(-216.5), '-$217')
+  assert.equal(formatCurrency(216.5), '+$217')
+  assert.equal(formatCurrency(null), '—')
+})

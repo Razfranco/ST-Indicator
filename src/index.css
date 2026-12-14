@@ -90,6 +90,8 @@ input[type="datetime-local"] {
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -159,7 +161,7 @@ input[type="datetime-local"] {
   --gold-foreground: #FFFFFF;
 
   --chart-1: #1F4FBF;
-  --chart-2: #0F8B8D;
+  --chart-2: #008C7E;
   --chart-3: #6E56CF;
   --chart-4: #C27C0E;
   --chart-5: #64748B;
@@ -215,10 +217,10 @@ input[type="datetime-local"] {
   --shell-accent: #13233D;
   --gold-foreground: #0A111D;
 
-  --chart-1: #6B9BFF;
-  --chart-2: #3CC2C4;
-  --chart-3: #A08BF0;
-  --chart-4: #F0A84B;
+  --chart-1: #5A8BF2;
+  --chart-2: #14A3A0;
+  --chart-3: #9A82EE;
+  --chart-4: #D48A1E;
   --chart-5: #8A9AB2;
   --chart-grid: #1C2940;
   --chart-axis: #9AA7BA;

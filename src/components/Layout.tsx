@@ -23,7 +23,7 @@ export function Layout({ children, navItems }: { children: ReactNode; navItems: 
           <div className="flex flex-col items-start gap-1">
             <div className="flex items-center gap-2">
               <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-white p-1 ring-1 ring-border">
-                <img src="/icons/icon-512.png" alt="" className="h-full w-full object-contain" />
+                <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
               </div>
               <h1 className="font-heading text-lg font-semibold" dir="ltr">
                 ST Indicator

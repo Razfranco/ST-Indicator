@@ -43,7 +43,7 @@ export function PlatformSelectPage() {
       <SettingsLink className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))]" />
       <div className="flex flex-col items-center gap-2">
         <div className="h-16 w-16 overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-border">
-          <img src="/icons/icon-512.png" alt="" className="h-full w-full object-contain" />
+          <img src="/logo-mark.svg" alt="" className="h-full w-full object-contain" />
         </div>
         <h1 className="font-heading text-xl font-semibold" dir="ltr">
           ST Indicator

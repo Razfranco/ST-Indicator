@@ -5,12 +5,14 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Legend,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
+import { ChartLegend, ChartTooltip } from '../components/charts/ChartTooltip'
+import { barCursor, chartColor, gridProps, xAxisProps, yAxisProps } from '../components/charts/chartTheme'
 import { useTrades } from '../lib/useTrades'
 import {
   computeDashboardTotals,
@@ -25,18 +27,19 @@ import {
   type DashboardScope,
   type Period,
 } from '../lib/stats'
-import { formatCurrency, formatPercent, formatProfitFactor } from '../lib/format'
+import { formatCompact, formatCurrency, formatPercent, formatProfitFactor } from '../lib/format'
 import { StatTile } from '../components/StatTile'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Alert, AlertDescription } from '../components/ui/alert'
 import { Skeleton } from '../components/ui/skeleton'
 
-const COLOR_WIN = '#1b7a43'
-const COLOR_LOSS = '#b3261e'
-const COLOR_BE = '#8a8275'
-const AXIS_COLOR = '#a39a8a'
-const GRID_COLOR = '#e4ddce'
+const RESULT_SERIES = [
+  { key: 'win', label: 'מרוויחות', color: chartColor.positive },
+  { key: 'loss', label: 'מפסידות', color: chartColor.negative },
+  { key: 'breakeven', label: 'ברייק-איבן', color: chartColor.neutral },
+] as const
+const RESULT_NAMES: Record<string, string> = Object.fromEntries(RESULT_SERIES.map((r) => [r.key, r.label]))
 
 const SCOPE_LABELS: Record<DashboardScope, string> = {
   monthly: 'חודשי',
@@ -54,17 +57,6 @@ const CHART_BUCKET: Record<DashboardScope, Period> = {
 }
 
 const WEEKDAY_LABELS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
-
-function tooltipStyle() {
-  return {
-    backgroundColor: '#ffffff',
-    border: '1px solid #e4ddce',
-    borderRadius: 8,
-    color: '#1c1b19',
-    fontSize: 12,
-    direction: 'rtl' as const,
-  }
-}
 
 export function DashboardPage() {
   const { trades, loading, error } = useTrades()
@@ -200,9 +192,9 @@ export function DashboardPage() {
           <div className="flex flex-col gap-1 px-4">
             <span className="text-xs text-muted-foreground">מספר עסקאות (מרוויחות / מפסידות / BE)</span>
             <span className="text-lg font-semibold" dir="ltr">
-              <span className="text-primary">{resultCounts.win}</span>
+              <span className="text-positive">{resultCounts.win}</span>
               <span className="text-muted-foreground/60"> / </span>
-              <span className="text-destructive">{resultCounts.loss}</span>
+              <span className="text-negative">{resultCounts.loss}</span>
               <span className="text-muted-foreground/60"> / </span>
               <span className="text-muted-foreground">{resultCounts.breakeven}</span>
             </span>
@@ -215,7 +207,7 @@ export function DashboardPage() {
 
       <Card className="p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-heading text-sm font-semibold text-muted-foreground">יומן חודשי</h3>
+          <h2 className="text-sm font-semibold">יומן חודשי</h2>
           <div className="flex items-center gap-2 text-sm">
             <Button type="button" variant="outline" size="sm" onClick={() => goMonth(-1)}>
               ‹ קודם
@@ -238,14 +230,14 @@ export function DashboardPage() {
           ))}
           {calendar.cells.map((cell) => {
             const hasTrades = cell.tradeCount > 0
-            const intensity = hasTrades ? 0.18 + 0.45 * (Math.abs(cell.pnl) / maxAbsDayPnl) : 0
+            const intensity = hasTrades ? 0.14 + 0.36 * (Math.abs(cell.pnl) / maxAbsDayPnl) : 0
             const bg = !hasTrades
               ? 'transparent'
               : cell.pnl > 0
-                ? `rgba(27, 122, 67, ${intensity})`
+                ? `color-mix(in oklab, var(--positive) ${Math.round(intensity * 100)}%, transparent)`
                 : cell.pnl < 0
-                  ? `rgba(179, 38, 30, ${intensity})`
-                  : 'rgba(138, 130, 117, 0.25)'
+                  ? `color-mix(in oklab, var(--negative) ${Math.round(intensity * 100)}%, transparent)`
+                  : 'color-mix(in oklab, var(--chart-5) 25%, transparent)'
             return (
               <div
                 key={cell.dateKey}
@@ -256,7 +248,7 @@ export function DashboardPage() {
                 <span className="text-muted-foreground">{cell.dayOfMonth}</span>
                 {hasTrades && (
                   <span
-                    className={`font-medium ${cell.pnl >= 0 ? 'text-primary' : 'text-destructive'}`}
+                    className="font-medium text-foreground"
                     dir="ltr"
                   >
                     {cell.pnl >= 0 ? '+' : ''}
@@ -269,26 +261,32 @@ export function DashboardPage() {
         </div>
       </Card>
 
-      <Card className="p-4 shadow-sm">
-        <h3 className="mb-3 font-heading text-sm font-semibold text-muted-foreground">
-          רווח/הפסד — {SCOPE_LABELS[scope]}
-        </h3>
+      <Card className="gap-3 p-4">
+        <h2 className="text-sm font-semibold">רווח והפסד · {SCOPE_LABELS[scope]}</h2>
         {periodPnl.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">אין נתונים להצגה</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">אין עסקאות בתקופה הזו.</p>
         ) : (
-          <div className="h-64" dir="ltr">
+          <div className="h-64" role="img" aria-label={`רווח והפסד לפי תקופה: ${periodPnl.map((p) => `${p.label} ${formatCurrency(p.pnl)}`).join(', ')}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={periodPnl} barCategoryGap={8}>
-                <CartesianGrid stroke={GRID_COLOR} vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS_COLOR} fontSize={11} tickLine={false} />
-                <YAxis stroke={AXIS_COLOR} fontSize={11} tickLine={false} width={48} />
+              <BarChart accessibilityLayer={false} data={periodPnl} barCategoryGap="20%" margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                <CartesianGrid {...gridProps} />
+                <XAxis dataKey="label" {...xAxisProps} />
+                <YAxis {...yAxisProps} width={52} tickFormatter={(v: number) => formatCompact(v, '$')} />
+                <ReferenceLine y={0} stroke={chartColor.axis} strokeOpacity={0.5} />
                 <Tooltip
-                  contentStyle={tooltipStyle()}
-                  formatter={(value) => formatCurrency(Number(value))}
+                  cursor={barCursor}
+                  content={(props) => (
+                    <ChartTooltip
+                      {...props}
+                      names={{ pnl: 'רווח / הפסד' }}
+                      format={(v) => formatCurrency(v)}
+                      colorOf={(item) => (Number(item.value) >= 0 ? chartColor.positive : chartColor.negative)}
+                    />
+                  )}
                 />
-                <Bar dataKey="pnl" radius={[4, 4, 4, 4]} maxBarSize={24}>
+                <Bar dataKey="pnl" radius={3} maxBarSize={24}>
                   {periodPnl.map((p) => (
-                    <Cell key={p.key} fill={p.pnl >= 0 ? COLOR_WIN : COLOR_LOSS} />
+                    <Cell key={p.key} fill={p.pnl >= 0 ? chartColor.positive : chartColor.negative} />
                   ))}
                 </Bar>
               </BarChart>
@@ -297,29 +295,27 @@ export function DashboardPage() {
         )}
       </Card>
 
-      <Card className="p-4 shadow-sm">
-        <h3 className="mb-3 font-heading text-sm font-semibold text-muted-foreground">
-          עסקאות מרוויחות / מפסידות / ברייק-איבן — {SCOPE_LABELS[scope]}
-        </h3>
+      <Card className="gap-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">תוצאות העסקאות · {SCOPE_LABELS[scope]}</h2>
+          <ChartLegend items={RESULT_SERIES.map((r) => ({ label: r.label, color: r.color }))} />
+        </div>
         {periodResults.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">אין נתונים להצגה</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">אין עסקאות בתקופה הזו.</p>
         ) : (
-          <div className="h-64" dir="ltr">
+          <div className="h-64" role="img" aria-label={`תוצאות העסקאות לפי תקופה: ${periodResults.map((p) => `${p.label}: ${p.win} מרוויחות, ${p.loss} מפסידות, ${p.breakeven} ברייק-איבן`).join('; ')}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={periodResults} barCategoryGap={8}>
-                <CartesianGrid stroke={GRID_COLOR} vertical={false} />
-                <XAxis dataKey="label" stroke={AXIS_COLOR} fontSize={11} tickLine={false} />
-                <YAxis stroke={AXIS_COLOR} fontSize={11} tickLine={false} width={32} allowDecimals={false} />
-                <Tooltip contentStyle={tooltipStyle()} />
-                <Legend
-                  formatter={(value) =>
-                    value === 'win' ? 'מרוויחות' : value === 'loss' ? 'מפסידות' : 'ברייק-איבן'
-                  }
-                  wrapperStyle={{ fontSize: 12, color: '#6b6459' }}
+              <BarChart accessibilityLayer={false} data={periodResults} barCategoryGap="20%" barGap={2} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                <CartesianGrid {...gridProps} />
+                <XAxis dataKey="label" {...xAxisProps} />
+                <YAxis {...yAxisProps} width={32} allowDecimals={false} />
+                <Tooltip
+                  cursor={barCursor}
+                  content={(props) => <ChartTooltip {...props} names={RESULT_NAMES} format={(v) => v.toLocaleString('he-IL')} />}
                 />
-                <Bar dataKey="win" fill={COLOR_WIN} radius={[4, 4, 0, 0]} maxBarSize={20} />
-                <Bar dataKey="loss" fill={COLOR_LOSS} radius={[4, 4, 0, 0]} maxBarSize={20} />
-                <Bar dataKey="breakeven" fill={COLOR_BE} radius={[4, 4, 0, 0]} maxBarSize={20} />
+                {RESULT_SERIES.map((r) => (
+                  <Bar key={r.key} dataKey={r.key} fill={r.color} radius={[3, 3, 0, 0]} maxBarSize={18} />
+                ))}
               </BarChart>
             </ResponsiveContainer>
           </div>

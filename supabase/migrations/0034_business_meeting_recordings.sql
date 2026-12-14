@@ -4,7 +4,7 @@ begin;
 alter table public.mentoring_ai_worker_key
   add column if not exists platform_key_hash text check (platform_key_hash ~ '^[0-9a-f]{64}$');
 
-create table public.business_meeting_recordings (
+create table if not exists public.business_meeting_recordings (
   id uuid primary key,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
@@ -27,21 +27,23 @@ create table public.business_meeting_recordings (
   completed_at timestamptz
 );
 
-create index business_meeting_recordings_owner on public.business_meeting_recordings (created_by, created_at desc);
-create index business_meeting_recordings_queue on public.business_meeting_recordings (created_at)
+create index if not exists business_meeting_recordings_owner on public.business_meeting_recordings (created_by, created_at desc);
+create index if not exists business_meeting_recordings_queue on public.business_meeting_recordings (created_at)
   where status in ('waiting', 'transcribing', 'summarizing');
 
 alter table public.business_meeting_recordings enable row level security;
 revoke all on public.business_meeting_recordings from anon, authenticated;
 grant select (id, created_at, title, purpose, summary_focus, recording_path, status, summary, error_code, completed_at)
   on public.business_meeting_recordings to authenticated;
+drop policy if exists business_recordings_select on public.business_meeting_recordings;
 create policy business_recordings_select on public.business_meeting_recordings for select to authenticated
   using (created_by = auth.uid() and public.is_business_admin());
 
 insert into storage.buckets(id, name, public, file_size_limit)
-values ('business-meeting-recordings', 'business-meeting-recordings', false, 50000000);
+values ('business-meeting-recordings', 'business-meeting-recordings', false, 50000000)
+on conflict (id) do nothing;
 
-create function public.can_access_business_recording(p_path text, p_upload boolean)
+create or replace function public.can_access_business_recording(p_path text, p_upload boolean)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.is_business_admin() and exists (
     select 1 from public.business_meeting_recordings r
@@ -52,12 +54,14 @@ $$;
 revoke all on function public.can_access_business_recording(text, boolean) from public, anon;
 grant execute on function public.can_access_business_recording(text, boolean) to authenticated;
 
+drop policy if exists business_recording_object_upload on storage.objects;
 create policy business_recording_object_upload on storage.objects for insert to authenticated
   with check (bucket_id = 'business-meeting-recordings' and public.can_access_business_recording(name, true));
+drop policy if exists business_recording_object_select on storage.objects;
 create policy business_recording_object_select on storage.objects for select to authenticated
   using (bucket_id = 'business-meeting-recordings' and public.can_access_business_recording(name, false));
 
-create function public.create_business_recording(
+create or replace function public.create_business_recording(
   p_id uuid, p_title text, p_purpose text, p_focus text, p_extension text, p_bytes integer, p_consent boolean
 ) returns text language plpgsql security definer set search_path = public as $$
 declare
@@ -88,7 +92,7 @@ begin
   return path;
 end $$;
 
-create function public.enqueue_business_recording(p_id uuid, p_url text)
+create or replace function public.enqueue_business_recording(p_id uuid, p_url text)
 returns void language plpgsql security definer set search_path = public as $$
 declare r public.business_meeting_recordings;
 begin
@@ -112,7 +116,7 @@ begin
 end $$;
 
 -- A key provisioned for the legacy site does not grant access to business recordings.
-create function public.business_recording_worker_authorized(p_key text)
+create or replace function public.business_recording_worker_authorized(p_key text)
 returns boolean language sql stable security definer set search_path = public as $$
   select length(p_key) = 64 and exists (
     select 1 from public.mentoring_ai_worker_key
@@ -120,7 +124,7 @@ returns boolean language sql stable security definer set search_path = public as
   )
 $$;
 
-create function public.claim_business_recording(p_key text, p_token uuid)
+create or replace function public.claim_business_recording(p_key text, p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare r public.business_meeting_recordings;
 begin
@@ -148,7 +152,7 @@ begin
     'extension', r.extension, 'audio_bytes', r.audio_bytes, 'transcript_text', r.transcript_text);
 end $$;
 
-create function public.finish_business_recording(
+create or replace function public.finish_business_recording(
   p_key text, p_id uuid, p_token uuid, p_transcript text default null, p_summary jsonb default null, p_error text default null
 ) returns boolean language plpgsql security definer set search_path = public as $$
 declare r public.business_meeting_recordings;
