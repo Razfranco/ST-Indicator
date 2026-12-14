@@ -13,6 +13,7 @@ const errors: Record<string, string> = {
   crm_unavailable: 'ActiveFlow לא היה זמין במהלך הסנכרון.',
   crm_rate_limit: 'ActiveFlow הגביל זמנית את מספר הקריאות.',
   crm_response_invalid: 'מבנה התשובה של ActiveFlow אינו תואם את התיעוד.',
+  database_timeout: 'המסד עצר אצווה בגלל מגבלת זמן. הסנכרון ימשיך מאותו עמוד בהפעלה הבאה.',
   items_failed: 'חלק מהרשומות לא שויכו. יתר הרשומות סונכרנו.',
   time_budget: 'הסנכרון ימשיך מהעמוד הבא בהפעלה הבאה.',
   run_interrupted: 'ריצת הסנכרון הקודמת נקטעה.',

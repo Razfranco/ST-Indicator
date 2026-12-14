@@ -5,7 +5,8 @@ import { jsonError } from '../mentoring-ai/http.js'
 import { fetchActiveflowPage, mapActiveflowPage } from './client.js'
 
 const fields = ['added', 'updated', 'clients_linked', 'clients_unmatched', 'error_count']
-const resumableErrors = new Set(['time_budget', 'crm_unavailable', 'crm_rate_limit'])
+const WRITE_BATCH_SIZE = 25
+const resumableErrors = new Set(['time_budget', 'crm_unavailable', 'crm_rate_limit', 'database_timeout', 'database_unavailable'])
 const crmErrors = new Set(['crm_auth', 'crm_unavailable', 'crm_rate_limit', 'crm_response_invalid'])
 
 export function activeflowEnv() {
@@ -45,7 +46,8 @@ function database(env, fetcher) {
       redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000),
     })
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {})
+      const error = await response.json().catch(() => null)
+      if (error?.code === '57014' || response.status === 504) throw Error('database_timeout')
       throw Error('database_unavailable')
     }
     return response.status === 204 ? null : response.json()
@@ -67,12 +69,17 @@ export async function runActiveflowSync(runId, db, key, fetcher = fetch, budgetM
       kind = previous.next_kind
       page = previous.next_page
     }
-    while (Date.now() - start < budgetMs) {
+    pages: while (Date.now() - start < budgetMs) {
       const response = await fetchActiveflowPage(kind, page, key, fetcher)
       const { mapped, errors } = mapActiveflowPage(kind, response.items)
-      const counts = await db('rpc/apply_activeflow_page', 'POST', { p_kind: kind, p_items: mapped })
-      for (const field of fields) totals[field] += counts[field]
       totals.error_count += errors
+      for (let offset = 0; offset < mapped.length; offset += WRITE_BATCH_SIZE) {
+        if (Date.now() - start >= budgetMs) break pages
+        const counts = await db('rpc/apply_activeflow_page', 'POST', {
+          p_kind: kind, p_items: mapped.slice(offset, offset + WRITE_BATCH_SIZE),
+        })
+        for (const field of fields) totals[field] += counts[field]
+      }
       if (response.more) page++
       else if (kind === 'leads') { kind = 'clients'; page = 1 }
       else { complete = true; break }
@@ -81,7 +88,8 @@ export async function runActiveflowSync(runId, db, key, fetcher = fetch, budgetM
     if (!complete) errorCode = 'time_budget'
     else if (totals.error_count) errorCode = 'items_failed'
   } catch (error) {
-    errorCode = crmErrors.has(error.message) ? error.message : 'database_unavailable'
+    errorCode = crmErrors.has(error.message) ? error.message :
+      error.message === 'database_timeout' || error.name === 'TimeoutError' ? 'database_timeout' : 'database_unavailable'
     totals.error_count++
   }
   const resumable = resumableErrors.has(errorCode)

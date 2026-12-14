@@ -59,3 +59,26 @@ test('a resumed run reads the saved page and processes valid items despite one m
   await runActiveflowSync('run-fixture', db, 'fixture', fetcher)
   expect(db.mock.calls.at(-1)?.[2]).toMatchObject({ status: 'partial', error_count: 1, clients_linked: 1, error_code: 'items_failed', next_page: null })
 })
+
+test('bounds database writes and preserves the same page after a database timeout', async () => {
+  const sizes: number[] = []
+  const db = vi.fn(async (path: string, _method?: string, data?: unknown) => {
+    if (path.startsWith('crm_sync_runs?select=')) return []
+    if (path === 'rpc/apply_activeflow_page') {
+      const part = (data as { p_items: unknown[] }).p_items.length
+      sizes.push(part)
+      if (sizes.length === 2) throw Error('database_timeout')
+      return { added: part, updated: 0, clients_linked: 0, clients_unmatched: 0, error_count: 0 }
+    }
+    return null
+  })
+  const fetcher = async () => Response.json({ data: {
+    items: Array.from({ length: 73 }, (_, index) => ({ id: 'lead-' + index, name: 'בדיקה' })),
+    page: 1, pageSize: 200, total: 73,
+  } })
+  await runActiveflowSync('fixture', db, 'fixture', fetcher)
+  expect(sizes).toEqual([25, 25])
+  expect(db.mock.calls.at(-1)?.[2]).toMatchObject({
+    added: 25, error_count: 1, error_code: 'database_timeout', next_kind: 'leads', next_page: 1,
+  })
+})
