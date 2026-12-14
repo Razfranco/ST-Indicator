@@ -1,10 +1,13 @@
 import { formatTrialExpiry } from '../../lib/format'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Pencil, Plus, Trash2, UserPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useLeads } from '../../lib/useLeads'
+import { useLeadConversions } from '../../lib/useJourney'
+import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
+import { StatusBadge } from '../../components/page/StatusBadge'
 import { Field, inputClass, SortHeader, CardField } from '../../components/BusinessFormControls'
 import { PageHeader } from '../../components/page/PageHeader'
 import { SidePanel } from '../../components/page/SidePanel'
@@ -189,6 +192,15 @@ function TrialStatusControl({
   )
 }
 
+/** ליד שהפך ללקוח: קישור לכרטיס הלקוח */
+function ConvertedBadge({ personId }: { personId: string }) {
+  return (
+    <Link to={`/business/people/${personId}`} onClick={(e) => e.stopPropagation()} className="shrink-0 rounded-sm hover:opacity-80" title="לכרטיס הלקוח">
+      <StatusBadge tone="positive">הפך ללקוח</StatusBadge>
+    </Link>
+  )
+}
+
 function LeadCard({
   lead: l,
   selected,
@@ -197,6 +209,7 @@ function LeadCard({
   actions,
   externalActions,
   onTrialOutcome,
+  convertedTo,
 }: {
   lead: Lead
   selected: boolean
@@ -205,6 +218,7 @@ function LeadCard({
   actions: ReactNode
   externalActions?: ReactNode
   onTrialOutcome?: (outcome: TrialOutcome | null) => Promise<void>
+  convertedTo?: string
 }) {
   const needsAttention = leadNeedsAttention(l)
   const notes = [l.follow_up, l.note].filter(Boolean).join(' · ')
@@ -217,6 +231,7 @@ function LeadCard({
         <div className="flex min-w-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={`בחירת ${l.full_name}`} />
           <span className="truncate font-medium text-foreground">{l.full_name}</span>
+          {convertedTo && <ConvertedBadge personId={convertedTo} />}
         </div>
         <div onClick={(e) => e.stopPropagation()}>{actions}</div>
       </div>
@@ -369,6 +384,8 @@ const noExternalRows: ExternalTrialRow[] = []
 
 export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{trialsOnly?:boolean; externalTrials?:ExternalTrialRow[]}) {
   const { leads: storedLeads, loading, error: loadError } = useLeads()
+  const { orders: siteOrders } = useWebsitePurchases()
+  const conversions = useLeadConversions(storedLeads, siteOrders)
   const leads = useMemo(() => trialsOnly ? [...storedLeads, ...externalTrials] : storedLeads, [storedLeads, externalTrials, trialsOnly])
   const externalById = new Map(externalTrials.map(row => [row.id, row]))
   const [searchParams, setSearchParams] = useSearchParams()
@@ -721,6 +738,7 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
                 actions={rowActions(l)}
                 externalActions={externalById.get(l.id)?.actions}
                 onTrialOutcome={l.status === 'trial_week' ? (outcome) => setTrialOutcome(l, outcome) : undefined}
+                convertedTo={conversions.get(l.id)}
               />
             ))}
           </div>
@@ -761,7 +779,12 @@ export function LeadsPage({trialsOnly=false, externalTrials=noExternalRows}:{tri
                           aria-label={`בחירת ${l.full_name}`}
                         />
                       </TableCell>
-                      <TableCell className="font-medium text-foreground">{l.full_name}</TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          {l.full_name}
+                          {conversions.get(l.id) && <ConvertedBadge personId={conversions.get(l.id)!} />}
+                        </span>
+                      </TableCell>
                       <TableCell className="text-muted-foreground" dir="ltr" style={{ textAlign: 'right' }}>{l.phone}</TableCell>
                       <TableCell className="text-muted-foreground">{l.source || '—'}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
