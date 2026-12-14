@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
-import { becameCustomer } from './customerJourney'
+import { becameCustomer, chunk } from './customerJourney'
 import type { CourseSession, SessionAttendance } from '../types/people.types'
 import type { AssignmentSubmission, BusinessTrack, CourseAssignment, CustomerTrackWithTrack } from '../types/journey.types'
 import type { WebsiteOrder } from './useWebsitePurchases'
 
 function friendly(message: string) {
   return /does not exist|schema cache/.test(message) ? 'יש להריץ את מיגרציה 0035 ב-Supabase.' : message
+}
+
+type Rows<T> = { data: T[] | null; error: { message: string } | null }
+
+/** שאילתת in(...) במנות של 150 מזהים, ואיחוד התוצאות */
+async function inChunks<T>(ids: string[], query: (part: string[]) => PromiseLike<Rows<T>>): Promise<Rows<T>> {
+  const parts = await Promise.all(chunk(ids, 150).map(query))
+  const error = parts.find(p => p.error)?.error ?? null
+  return { data: error ? null : parts.flatMap(p => p.data ?? []), error }
 }
 
 /** קטלוג המסלולים של העסק */
@@ -97,24 +106,26 @@ export function useLeadConversions(leads: { id: string; created_at: string }[], 
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      if (!leads.length) { setConversions(new Map()); return }
-      const leadLinks = await supabase.from('person_links').select('source_id, person_id').eq('source_type', 'lead')
+      if (!leads.length) { if (!cancelled) setConversions(new Map()); return }
+      const leadLinks = await inChunks<{ source_id: string; person_id: string }>(leads.map(l => l.id), part =>
+        supabase.from('person_links').select('source_id, person_id').eq('source_type', 'lead').in('source_id', part))
       if (leadLinks.error || cancelled) return
       const personByLead = new Map((leadLinks.data ?? []).map(l => [l.source_id, l.person_id]))
       const personIds = [...new Set(leads.map(l => personByLead.get(l.id)).filter(Boolean))] as string[]
-      if (!personIds.length) { setConversions(new Map()); return }
+      if (!personIds.length) { if (!cancelled) setConversions(new Map()); return }
       const [links, tracks] = await Promise.all([
-        supabase.from('person_links').select('source_type, source_id, person_id').in('person_id', personIds).in('source_type', ['customer', 'student', 'website_order']),
-        supabase.from('customer_tracks').select('person_id, started_on').in('person_id', personIds),
+        inChunks<{ source_type: string; source_id: string; person_id: string }>(personIds, part =>
+          supabase.from('person_links').select('source_type, source_id, person_id').in('person_id', part).in('source_type', ['customer', 'student', 'website_order'])),
+        inChunks<{ person_id: string; started_on: string }>(personIds, part =>
+          supabase.from('customer_tracks').select('person_id, started_on').in('person_id', part)),
       ])
       if (links.error || cancelled) return
       const ofType = (t: string) => (links.data ?? []).filter(l => l.source_type === t)
       const customerIds = ofType('customer').map(l => l.source_id), studentIds = ofType('student').map(l => l.source_id)
-      const none = Promise.resolve({ data: [], error: null })
       const [customers, students, enrollments] = await Promise.all([
-        customerIds.length ? supabase.from('customers').select('id, subscription_start_date').in('id', customerIds) : none,
-        studentIds.length ? supabase.from('students').select('id, created_at').in('id', studentIds) : none,
-        studentIds.length ? supabase.from('course_enrollments').select('student_id, joined_on').in('student_id', studentIds) : none,
+        inChunks<{ id: string; subscription_start_date: string }>(customerIds, part => supabase.from('customers').select('id, subscription_start_date').in('id', part)),
+        inChunks<{ id: string; created_at: string }>(studentIds, part => supabase.from('students').select('id, created_at').in('id', part)),
+        inChunks<{ student_id: string; joined_on: string }>(studentIds, part => supabase.from('course_enrollments').select('student_id, joined_on').in('student_id', part)),
       ])
       if (cancelled) return
       const personOf = new Map((links.data ?? []).map(l => [l.source_type + ':' + l.source_id, l.person_id]))

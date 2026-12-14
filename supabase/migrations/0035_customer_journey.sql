@@ -27,18 +27,22 @@ create table if not exists public.customer_tracks (
 );
 create index if not exists customer_tracks_person_idx on public.customer_tracks (person_id, started_on);
 
+-- נבדק בסוף הטרנזקציה, על המצב העדכני של השורה: כך איחוד פרופילים שמעביר שרשרת הרחבות שלמה לא נכשל באמצע
 create or replace function public.customer_tracks_same_person()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare cur record;
 begin
-  if new.upgraded_from is not null and (new.upgraded_from = new.id or not exists (
-    select 1 from customer_tracks t where t.id = new.upgraded_from and t.person_id = new.person_id
+  select id, person_id, upgraded_from into cur from customer_tracks where id = new.id;
+  if found and cur.upgraded_from is not null and (cur.upgraded_from = cur.id or not exists (
+    select 1 from customer_tracks t where t.id = cur.upgraded_from and t.person_id = cur.person_id
   )) then
     raise exception 'upgraded_from must be a track of the same person';
   end if;
-  return new;
+  return null;
 end $$;
 drop trigger if exists customer_tracks_same_person on public.customer_tracks;
-create trigger customer_tracks_same_person before insert or update on public.customer_tracks
+create constraint trigger customer_tracks_same_person after insert or update on public.customer_tracks
+  deferrable initially deferred
   for each row execute function public.customer_tracks_same_person();
 
 -- שיעורי בית: משימה למחזור, וסימון לכל משתתף. אין רשומה = טרם סומן.

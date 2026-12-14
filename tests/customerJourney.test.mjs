@@ -53,3 +53,10 @@ test('became a customer only from the lead date onward', () => {
   assert.equal(becameCustomer(lead, { ...empty, customers: [{ subscription_start_date: '2026-05-01' }] }, []), true)
   assert.equal(becameCustomer(lead, { ...empty, orders: [{ id: 'o', status: 'pending', paid_at: null, created_at: '2026-05-01', course: true }] }, []), false)
 })
+
+test('chunk splits ids into batches that keep request URLs short', async () => {
+  const { chunk } = await import('../src/lib/customerJourney.ts')
+  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]])
+  assert.deepEqual(chunk([], 2), [])
+  assert.equal(chunk(Array.from({ length: 450 }, (_, i) => i), 150).length, 3)
+})

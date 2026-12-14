@@ -39,6 +39,20 @@ test('merging people keeps the tracks of the dropped person', async () => {
   assert.deepEqual(rows.map(r => r.person_id), [keep.id])
 })
 
+test('merging people keeps an upgrade chain even when the base track was edited first', async () => {
+  const keep = await person('רונית'), drop = await person('רונית כפולה')
+  const t1 = await track('קורס בסיס'), t2 = await track('קורס מורחב')
+  const base = await one(`insert into customer_tracks(person_id,track_id,started_on) values($1,$2,current_date) returning id`, [drop.id, t1.id])
+  await db.query(`insert into customer_tracks(person_id,track_id,started_on,upgraded_from) values($1,$2,current_date,$3)`, [drop.id, t2.id, base.id])
+  await db.query(`update customer_tracks set note='עודכן' where id=$1`, [base.id])
+  // טבלה קטנה בייצור נסרקת ברצף: המסלול המורחב מעודכן לפני מסלול הבסיס
+  await db.exec('set enable_indexscan = off; set enable_bitmapscan = off')
+  try { await db.query('select merge_people($1,$2)', [keep.id, drop.id]) }
+  finally { await db.exec('reset enable_indexscan; reset enable_bitmapscan') }
+  const { rows } = await db.query('select distinct person_id from customer_tracks where track_id in ($1,$2)', [t1.id, t2.id])
+  assert.deepEqual(rows.map(r => r.person_id), [keep.id])
+})
+
 test('a homework mark must belong to a participant of the assignment cohort', async () => {
   const c1 = await cohort(lecturer), c2 = await cohort(otherLecturer)
   const e2 = await enroll(c2.id, 'תלמיד אחר')
