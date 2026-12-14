@@ -1,6 +1,7 @@
 import type { Person, PersonLink, PersonMatchSuggestion, CourseCohort, CourseEnrollment, CourseSession, SessionAttendance } from './people.types'
 import type { AiRun, AiSettings, StudentProfile, TranscriptVersion, SummaryReview } from '../lib/mentoringAi'
 import type { BusinessRecording } from '../lib/recordings'
+import type { AssignmentSubmission, BusinessTrack, CourseAssignment, CustomerTrack } from './journey.types'
 import type {
   AdditionalExpense,
   AdditionalExpenseInsert,
@@ -143,6 +144,30 @@ export type Database = {
         Row: CourseSession
         Insert: Omit<CourseSession, 'id' | 'created_at' | 'notes'> & Partial<CourseSession>
         Update: Partial<CourseSession>
+        Relationships: []
+      }
+      business_tracks: {
+        Row: BusinessTrack
+        Insert: Pick<BusinessTrack, 'name'> & Partial<BusinessTrack>
+        Update: Partial<BusinessTrack>
+        Relationships: []
+      }
+      customer_tracks: {
+        Row: CustomerTrack
+        Insert: Pick<CustomerTrack, 'person_id' | 'track_id' | 'started_on'> & Partial<CustomerTrack>
+        Update: Partial<CustomerTrack>
+        Relationships: []
+      }
+      course_assignments: {
+        Row: CourseAssignment
+        Insert: Pick<CourseAssignment, 'cohort_id' | 'title'> & Partial<CourseAssignment>
+        Update: Partial<CourseAssignment>
+        Relationships: []
+      }
+      assignment_submissions: {
+        Row: AssignmentSubmission
+        Insert: Pick<AssignmentSubmission, 'assignment_id' | 'enrollment_id' | 'status'> & Partial<AssignmentSubmission>
+        Update: Partial<AssignmentSubmission>
         Relationships: []
       }
       session_attendance: {
