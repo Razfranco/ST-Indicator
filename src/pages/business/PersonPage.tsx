@@ -15,10 +15,11 @@ import { Skeleton } from '../../components/ui/skeleton'
 import { Modal } from '../../components/Modal'
 import { Section, Field, inputClass } from '../../components/BusinessFormControls'
 import { toast } from '../../components/ui/toast'
+import { PersonJourney } from './PersonJourney'
 import type { Person, PersonLink } from '../../types/people.types'
 import type { CustomerBilling } from '../../types/business.types'
 
-type Tab = 'timeline' | 'mentoring' | 'courses' | 'payments' | 'links'
+type Tab = 'journey' | 'timeline' | 'mentoring' | 'courses' | 'payments' | 'links'
 
 const meetingStatusLabel: Record<string, string> = { scheduled: 'מתוכננת', completed: 'התקיימה', cancelled: 'בוטלה', no_show: 'לא הגיע' }
 const customerStatusLabel: Record<string, string> = { active: 'פעיל', paused: 'מוקפא', cancelled: 'הסתיים' }
@@ -40,7 +41,7 @@ export function PersonPage() {
   const [records, setRecords] = useState<PersonRecords | null>(null)
   const [billings, setBillings] = useState<CustomerBilling[]>([])
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<Tab>('timeline')
+  const [tab, setTab] = useState<Tab>('journey')
   const [picker, setPicker] = useState<{ mode: 'merge' } | { mode: 'move'; link: PersonLink } | null>(null)
   const [editing, setEditing] = useState(false)
 
@@ -86,6 +87,7 @@ export function PersonPage() {
   if (!person) return <p className="text-muted-foreground">הפרופיל לא נמצא (ייתכן שאוחד עם פרופיל אחר). <Link to="/business/people" className="underline">לרשימת האנשים</Link></p>
 
   const tabs: { id: Tab; label: string; show: boolean }[] = [
+    { id: 'journey', label: 'מסע לקוח', show: true },
     { id: 'timeline', label: 'ציר זמן', show: true },
     { id: 'mentoring', label: 'ליווי', show: !!records?.students.length },
     { id: 'courses', label: 'קורסים ושיעורים', show: !!records?.enrollments.length },
@@ -137,6 +139,8 @@ export function PersonPage() {
           </button>
         ))}
       </nav>
+
+      {tab === 'journey' && <PersonJourney personId={person.id} records={records} mentorName={mentorName} />}
 
       {tab === 'timeline' && (
         <Card className="p-5 shadow-sm">
