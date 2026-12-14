@@ -6,12 +6,14 @@ import type {
   AdditionalExpense,
   AdditionalExpenseInsert,
   AdditionalExpenseUpdate,
+  ActiveflowClient,
   Customer,
   CustomerBilling,
   CustomerBillingInsert,
   CustomerBillingUpdate,
   CustomerInsert,
   CustomerUpdate,
+  CrmSyncRun,
   FixedExpense,
   FixedExpenseInsert,
   FixedExpenseUpdate,
@@ -102,6 +104,18 @@ export type Database = {
         Row: CustomerBilling
         Insert: CustomerBillingInsert
         Update: CustomerBillingUpdate
+        Relationships: []
+      }
+      crm_sync_runs: {
+        Row: CrmSyncRun
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      activeflow_clients: {
+        Row: ActiveflowClient
+        Insert: never
+        Update: never
         Relationships: []
       }
       leads: {

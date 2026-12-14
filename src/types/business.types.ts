@@ -46,6 +46,10 @@ export type LeadStatus = 'relevant' | 'not_relevant' | 'trial_week'
 export type TrialOutcome = 'purchased' | 'not_purchased'
 
 export type Lead = {
+  crm_id?: string | null
+  crm_status?: string | null
+  crm_synced_at?: string | null
+  email?: string | null
   id: string
   created_at: string
   full_name: string
@@ -58,6 +62,27 @@ export type Lead = {
   trial_week_expiry: string | null
   trial_outcome: TrialOutcome | null
   handled: boolean
+}
+
+export type CrmSyncRun = {
+  id: string
+  started_at: string
+  finished_at: string | null
+  status: 'running' | 'success' | 'partial' | 'failed'
+  added: number
+  updated: number
+  clients_linked: number
+  clients_unmatched: number
+  error_count: number
+  error_code: string | null
+}
+
+export type ActiveflowClient = {
+  crm_id: string
+  person_id: string | null
+  crm_status: string | null
+  crm_source: string | null
+  crm_synced_at: string
 }
 
 /** תוצאת ניסיון למימוש קופון מהאתר (הרשומה עצמה נשמרת באתר) */

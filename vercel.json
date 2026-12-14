@@ -5,5 +5,12 @@
       "includeFiles": "node_modules/ffmpeg-static/ffmpeg"
     }
   },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "schedules": {
+    "activeflow-sync": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/activeflow-sync",
+      "requestMethod": "GET"
+    }
+  }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import type { Lead } from '../types/business.types'
 
@@ -12,8 +12,30 @@ export function useLeads() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const reload = useCallback(async (signal?: AbortSignal) => {
+    const size = 500
+    const all: Lead[] = []
+    for (let offset = 0; ; offset += size) {
+      const query = supabase.from('leads').select('*').order('created_at', { ascending: false })
+        .order('id', { ascending: false }).range(offset, offset + size - 1)
+      const result = await (signal ? query.abortSignal(signal) : query)
+      if (signal?.aborted) return
+      if (result.error) {
+        setError(result.error.message)
+        break
+      }
+      all.push(...result.data)
+      if (result.data.length < size) {
+        setError(null)
+        setLeads([...new Map(all.map(lead => [lead.id, lead])).values()])
+        break
+      }
+    }
+    setLoading(false)
+  }, [])
+
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
 
     const channel = supabase
       .channel(`leads-changes-${crypto.randomUUID()}`)
@@ -35,21 +57,13 @@ export function useLeads() {
       )
       .subscribe()
 
-    supabase
-      .from('leads')
-      .select('*')
-      .then(({ data, error }) => {
-        if (cancelled) return
-        if (error) setError(error.message)
-        else setLeads(sortByCreated(data ?? []))
-        setLoading(false)
-      })
+    void reload(controller.signal)
 
     return () => {
-      cancelled = true
+      controller.abort()
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [reload])
 
-  return { leads, loading, error }
+  return { leads, loading, error, reload }
 }

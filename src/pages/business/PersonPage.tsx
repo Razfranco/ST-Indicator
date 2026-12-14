@@ -16,6 +16,7 @@ import { Modal } from '../../components/Modal'
 import { Section, Field, inputClass } from '../../components/BusinessFormControls'
 import { toast } from '../../components/ui/toast'
 import { PersonJourney } from './PersonJourney'
+import { ActiveflowPersonStatus } from './ActiveflowPersonStatus'
 import type { Person, PersonLink } from '../../types/people.types'
 import type { CustomerBilling } from '../../types/business.types'
 
@@ -119,6 +120,7 @@ export function PersonPage() {
           {!hats.length && !siteLoading && <span className="text-sm text-muted-foreground">אין עדיין פעילות</span>}
         </div>
         {person.notes && <p className="whitespace-pre-wrap text-sm">{person.notes}</p>}
+        <ActiveflowPersonStatus personId={person.id} leads={records?.leads} />
         {pending.length > 0 && (
           <Alert>
             <AlertDescription className="flex flex-wrap items-center gap-2">
