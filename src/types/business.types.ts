@@ -107,6 +107,8 @@ export type AdditionalExpense = {
   amount: number
   note: string
   expense_month: string
+  /** מע״מ שזוכה; amount הוא הסכום אחרי הזיכוי שנכנס לתזרים */
+  vat_amount?: number
 }
 
 export type AdditionalExpenseInsert = Omit<AdditionalExpense, 'id' | 'created_at'> &
@@ -138,6 +140,8 @@ export type FixedExpense = {
   recurrence: FixedExpenseRecurrence
   start_date: string
   note: string | null
+  /** מע״מ שזוכה; amount הוא הסכום אחרי הזיכוי שנכנס לתזרים */
+  vat_amount?: number
 }
 
 export type FixedExpenseInsert = Omit<FixedExpense, 'id' | 'created_at'> &

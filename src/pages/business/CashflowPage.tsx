@@ -16,7 +16,7 @@ import { Card } from '../../components/ui/card'
 import { Button } from '../../components/ui/button'
 import { Badge } from '../../components/ui/badge'
 import { Alert, AlertDescription } from '../../components/ui/alert'
-import { BillingEditPanel } from './BillingEditPanel'
+import { BillingEditPanel, VatCreditNote } from './BillingEditPanel'
 import type { CustomerBilling } from '../../types/business.types'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 
@@ -350,7 +350,8 @@ export function CashflowPage() {
                       {occurrences}
                     </TableCell>
                     <TableCell className="text-destructive" dir="ltr">
-                      {formatILS(-occurrences * expense.amount)}
+                      {formatILS(-occurrences * expense.amount, 2)}
+                      <VatCreditNote amount={occurrences * expense.amount} vat={occurrences * Number(expense.vat_amount ?? 0)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -377,7 +378,8 @@ export function CashflowPage() {
                   <TableRow key={e.id}>
                     <TableCell className="font-medium text-foreground">{e.expense_name}</TableCell>
                     <TableCell className="text-destructive" dir="ltr">
-                      {formatILS(-e.amount)}
+                      {formatILS(-e.amount, 2)}
+                      <VatCreditNote amount={e.amount} vat={e.vat_amount} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">{e.note}</TableCell>
                   </TableRow>

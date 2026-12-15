@@ -21,3 +21,19 @@ test('billingAmountAndNote stores the net amount and the VAT separately, keeping
   assert.deepEqual(billingAmountAndNote(2300, true, ''), { amount: 1949.15, vat_amount: 350.85, billing_note: null })
   assert.deepEqual(billingAmountAndNote(767, false, 'hyp'), { amount: 767, vat_amount: 0, billing_note: 'hyp' })
 })
+
+test('expenseAmount credits VAT and only sends vat_amount when there is VAT now or before', async () => {
+  const { expenseAmount } = await import('../src/lib/vat.ts')
+  assert.deepEqual(expenseAmount(1180, true, 0), { amount: 1000, vat_amount: 180 })
+  // Unchanged rows without VAT omit the field, so saving works even before the column exists.
+  assert.deepEqual(expenseAmount(500, false, undefined), { amount: 500 })
+  assert.deepEqual(expenseAmount(500, false, 0), { amount: 500 })
+  // Unchecking VAT on a row that had it clears the stored VAT.
+  assert.deepEqual(expenseAmount(500, false, 76.27), { amount: 500, vat_amount: 0 })
+})
+
+test('grossAmount restores the amount that was typed before VAT was removed', async () => {
+  const { grossAmount } = await import('../src/lib/vat.ts')
+  assert.equal(grossAmount(1949.15, 350.85), 2300)
+  assert.equal(grossAmount(500, undefined), 500)
+})

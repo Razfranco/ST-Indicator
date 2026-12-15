@@ -7,6 +7,8 @@ import { useExpenses } from '../../lib/useExpenses'
 import { useFixedExpenses } from '../../lib/useFixedExpenses'
 import { countFixedExpenseOccurrences, currentMonthKey, monthKeyOf } from '../../lib/businessStats'
 import { formatDate, formatILS } from '../../lib/format'
+import { expenseAmount, grossAmount } from '../../lib/vat'
+import { VatCreditNote, VatToggle } from './BillingEditPanel'
 import { Field, inputClass } from '../../components/BusinessFormControls'
 import { PageHeader } from '../../components/page/PageHeader'
 import { SidePanel } from '../../components/page/SidePanel'
@@ -47,18 +49,22 @@ interface FormState {
   amount: string
   note: string
   expense_month: string
+  includes_vat: boolean
+  previous_vat?: number
 }
 
 function emptyForm(): FormState {
-  return { expense_name: '', amount: '', note: '', expense_month: currentMonthKey() }
+  return { expense_name: '', amount: '', note: '', expense_month: currentMonthKey(), includes_vat: false }
 }
 
 function toForm(expense: AdditionalExpense): FormState {
   return {
     expense_name: expense.expense_name,
-    amount: String(expense.amount),
+    amount: String(grossAmount(expense.amount, expense.vat_amount)),
     note: expense.note,
     expense_month: monthKeyOf(expense.expense_month),
+    includes_vat: Number(expense.vat_amount ?? 0) > 0,
+    previous_vat: expense.vat_amount,
   }
 }
 
@@ -68,6 +74,8 @@ interface FixedFormState {
   recurrence: FixedExpenseRecurrence
   start_date: string
   note: string
+  includes_vat: boolean
+  previous_vat?: number
 }
 
 function todayDateInput(): string {
@@ -77,16 +85,18 @@ function todayDateInput(): string {
 }
 
 function emptyFixedForm(): FixedFormState {
-  return { expense_name: '', amount: '', recurrence: 'monthly', start_date: todayDateInput(), note: '' }
+  return { expense_name: '', amount: '', recurrence: 'monthly', start_date: todayDateInput(), note: '', includes_vat: false }
 }
 
 function toFixedForm(expense: FixedExpense): FixedFormState {
   return {
     expense_name: expense.expense_name,
-    amount: String(expense.amount),
+    amount: String(grossAmount(expense.amount, expense.vat_amount)),
     recurrence: expense.recurrence,
     start_date: expense.start_date,
     note: expense.note ?? '',
+    includes_vat: Number(expense.vat_amount ?? 0) > 0,
+    previous_vat: expense.vat_amount,
   }
 }
 
@@ -188,7 +198,7 @@ export function ExpensesPage() {
 
     const payload = {
       expense_name: form.expense_name.trim(),
-      amount: Number(form.amount),
+      ...expenseAmount(Number(form.amount), form.includes_vat, form.previous_vat),
       note: form.note.trim(),
       expense_month: `${form.expense_month}-01`,
     }
@@ -240,7 +250,7 @@ export function ExpensesPage() {
 
     const payload = {
       expense_name: fixedForm.expense_name.trim(),
-      amount: Number(fixedForm.amount),
+      ...expenseAmount(Number(fixedForm.amount), fixedForm.includes_vat, fixedForm.previous_vat),
       recurrence: fixedForm.recurrence,
       start_date: fixedForm.start_date,
       note: fixedForm.note.trim() || null,
@@ -407,7 +417,10 @@ export function ExpensesPage() {
                     {e.expense_name}
                     {e.note && <span className="block text-xs font-normal text-muted-foreground sm:hidden">{e.note}</span>}
                   </TableCell>
-                  <TableCell className="font-medium text-destructive" dir="ltr" style={{ textAlign: 'right' }}>{formatILS(-e.amount)}</TableCell>
+                  <TableCell className="font-medium text-destructive" dir="ltr" style={{ textAlign: 'right' }}>
+                    {formatILS(-e.amount, 2)}
+                    <VatCreditNote amount={e.amount} vat={e.vat_amount} />
+                  </TableCell>
                   <TableCell className="hidden max-w-80 truncate text-muted-foreground sm:table-cell">{e.note || '—'}</TableCell>
                   <TableCell onClick={(ev) => ev.stopPropagation()}>
                     <RowActions label={e.expense_name} actions={[
@@ -463,7 +476,10 @@ export function ExpensesPage() {
                       <Checkbox checked={selectedFixedIds.has(fe.id)} onCheckedChange={(checked: boolean) => toggleFixedSelected(fe.id, checked)} aria-label={`בחירת ${fe.expense_name}`} />
                     </TableCell>
                     <TableCell className="font-medium text-foreground">{fe.expense_name}</TableCell>
-                    <TableCell className="text-destructive" dir="ltr" style={{ textAlign: 'right' }}>{formatILS(-fe.amount)}</TableCell>
+                    <TableCell className="text-destructive" dir="ltr" style={{ textAlign: 'right' }}>
+                      {formatILS(-fe.amount, 2)}
+                      <VatCreditNote amount={fe.amount} vat={fe.vat_amount} />
+                    </TableCell>
                     <TableCell><Badge variant="outline" className="border-transparent bg-muted text-muted-foreground">{recurrenceLabel[fe.recurrence]}</Badge></TableCell>
                     <TableCell className="hidden text-muted-foreground md:table-cell">{formatDate(fe.start_date)}</TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell" dir="ltr" style={{ textAlign: 'right' }}>
@@ -508,6 +524,9 @@ export function ExpensesPage() {
             <input type="month" required value={form.expense_month} onChange={(e) => update('expense_month', e.target.value)} className={inputClass} />
           </Field>
           <div className="sm:col-span-2">
+            <VatToggle kind="expense" checked={form.includes_vat} amount={form.amount} onChange={(v) => update('includes_vat', v)} />
+          </div>
+          <div className="sm:col-span-2">
             <Field label="הערה" required>
               <textarea required rows={2} value={form.note} onChange={(e) => update('note', e.target.value)} className={inputClass + ' h-auto'} />
             </Field>
@@ -543,6 +562,9 @@ export function ExpensesPage() {
           <Field label="תאריך התחלה" required>
             <input type="date" required value={fixedForm.start_date} onChange={(e) => updateFixed('start_date', e.target.value)} className={inputClass} />
           </Field>
+          <div className="sm:col-span-2">
+            <VatToggle kind="expense" checked={fixedForm.includes_vat} amount={fixedForm.amount} onChange={(v) => updateFixed('includes_vat', v)} />
+          </div>
           <Field label="הערה">
             <input type="text" value={fixedForm.note} onChange={(e) => updateFixed('note', e.target.value)} className={inputClass} />
           </Field>

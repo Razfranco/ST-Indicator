@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from '../../lib/supabaseClient'
-import { billingAmountAndNote, removeVat, VAT_PERCENT } from '../../lib/vat'
+import { billingAmountAndNote, grossAmount, removeVat, VAT_PERCENT } from '../../lib/vat'
 import { Field, FormActions, inputClass } from '../../components/BusinessFormControls'
 import { SidePanel } from '../../components/page/SidePanel'
 import { Button } from '../../components/ui/button'
@@ -12,22 +12,40 @@ import type { CustomerBilling } from '../../types/business.types'
 const ils = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ₪`
 
 /** תיבת "הסכום כולל מע״מ" עם תצוגה של הסכום שיירשם בתזרים */
-export function VatToggle({ checked, amount, onChange }: { checked: boolean; amount: string; onChange: (next: boolean) => void }) {
+export function VatToggle({ checked, amount, onChange, kind = 'income' }: {
+  checked: boolean
+  amount: string
+  onChange: (next: boolean) => void
+  /** income: מע״מ שמקוזז מהכנסה; expense: מע״מ שמזדכים עליו בהוצאה */
+  kind?: 'income' | 'expense'
+}) {
   const value = Number(amount)
   const preview = checked && amount !== '' && Number.isFinite(value) ? removeVat(value) : null
   return (
     <div className="flex flex-col gap-1">
       <label className="flex items-center gap-2 text-sm text-foreground">
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-primary" />
-        הסכום כולל מע״מ — להוריד {VAT_PERCENT}% מע״מ לפני הרישום בתזרים
+        {kind === 'expense'
+          ? <>הסכום כולל מע״מ — להזדכות על {VAT_PERCENT}% מע״מ</>
+          : <>הסכום כולל מע״מ — להוריד {VAT_PERCENT}% מע״מ לפני הרישום בתזרים</>}
       </label>
       {preview && (
         <p className="text-sm text-muted-foreground tabular-nums">
           יירשם בתזרים: <span className="font-medium text-foreground" dir="ltr">{ils(preview.net)}</span>
-          {' '}(מע״מ: <span dir="ltr">{ils(preview.vat)}</span>)
+          {' '}({kind === 'expense' ? 'זיכוי מע״מ' : 'מע״מ'}: <span dir="ltr">{ils(preview.vat)}</span>)
         </p>
       )}
     </div>
+  )
+}
+
+/** שורת משנה מתחת לסכום הוצאה: הסכום המקורי וזיכוי המע״מ */
+export function VatCreditNote({ amount, vat }: { amount: number; vat?: number }) {
+  if (!(Number(vat ?? 0) > 0)) return null
+  return (
+    <span className="block text-xs font-normal text-muted-foreground" dir="rtl">
+      כולל מע״מ {ils(grossAmount(amount, vat))} · זיכוי מע״מ {ils(Number(vat))}
+    </span>
   )
 }
 

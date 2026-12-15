@@ -13,3 +13,17 @@ export function billingAmountAndNote(amount: number, includesVat: boolean, note:
   const { net, vat } = includesVat ? removeVat(amount) : { net: amount, vat: 0 }
   return { amount: net, vat_amount: vat, billing_note: note.trim() || null }
 }
+
+/**
+ * סכום הוצאה לשמירה: כשהסכום כולל מע״מ, נשמר הסכום אחרי זיכוי המע״מ והזיכוי נשמר בנפרד.
+ * vat_amount נשלח רק כשיש זיכוי עכשיו או שהיה לפני כן.
+ */
+export function expenseAmount(amount: number, includesVat: boolean, previousVat: number | undefined): { amount: number; vat_amount?: number } {
+  const { net, vat } = includesVat ? removeVat(amount) : { net: amount, vat: 0 }
+  return vat > 0 || Number(previousVat ?? 0) > 0 ? { amount: net, vat_amount: vat } : { amount: net }
+}
+
+/** הסכום שהוזן במקור, לפני הורדת המע״מ */
+export function grossAmount(amount: number, vat: number | undefined) {
+  return Math.round((amount + Number(vat ?? 0)) * 100) / 100
+}
