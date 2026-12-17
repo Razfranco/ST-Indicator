@@ -109,14 +109,14 @@ export async function runActiveflowSync(runId, db, key, fetcher = fetch, budgetM
       const response = phase.status
         ? await fetchClosedActiveflowLeads(phase.status, page, key, fetcher)
         : await fetchActiveflowClients(page, key, fetcher)
-      const peers = phase.details && offset < response.items.length ? await loadClientRecords() : []
+      const peers = phase.status && offset < response.items.length ? await loadClientRecords() : []
       const batchSize = phase.status && !phase.details ? CLOSED_BATCH_SIZE : CRM_BATCH_SIZE
       while (offset < response.items.length) {
         ensureTime()
         const records = response.items.slice(offset, offset + batchSize)
         const results = await Promise.allSettled(records.map(async record => {
           if (!phase.status) return readPaidActiveflowClient(record, key, fetcher, ensureTime)
-          if (!phase.details) return mapClosedActiveflowLead(record, phase.status)
+          if (!phase.details) return mapClosedActiveflowLead(record, phase.status, peers)
           return enrichClosedActiveflowLead(record, phase.status, peers, key, fetcher, ensureTime, loadWonLabels)
         }))
         const error = results.find(result => result.status === 'rejected' && result.reason.message !== 'invalid_record')

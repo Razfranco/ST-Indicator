@@ -197,14 +197,13 @@ function mapCustomer(profile, id, paidItems, evidence) {
   }
 }
 
-export function mapClosedActiveflowLead(record, status) {
+export function mapClosedActiveflowLead(record, status, peerClients = []) {
   if (text(record?.status, 200) !== status || !Object.values(approvedLeadStatuses).includes(status)) return null
   const id = text(record.id, 200)
   if (!id) throw Error('invalid_record')
-  return {
-    ...mapCustomer(record, 'lead:' + id, [], 'closed_deal'),
-    ...dateEvidence(acquisitionDate(record), 'acquisition_date'),
-  }
+  const customer = mapCustomer(record, 'lead:' + id, [], 'closed_deal')
+  const joinedOn = acquisitionDate(record) ?? acquisitionDate(matchingClient(customer, peerClients))
+  return { ...customer, ...dateEvidence(joinedOn, 'acquisition_date') }
 }
 
 function phoneKey(value) {
@@ -233,7 +232,7 @@ async function readExistingProfile(path, key, fetcher) {
 export async function enrichClosedActiveflowLead(
   record, status, peerClients, key, fetcher, checkBudget, loadWonLabels = async () => defaultWonLabels,
 ) {
-  const mapped = mapClosedActiveflowLead(record, status)
+  const mapped = mapClosedActiveflowLead(record, status, peerClients)
   if (!mapped || (mapped.purchased_products.length && mapped.crm_joined_on)) return mapped
   const peer = matchingClient(mapped, peerClients)
   const peerPath = peer?.id ? 'clients/' + encodeURIComponent(peer.id) : null

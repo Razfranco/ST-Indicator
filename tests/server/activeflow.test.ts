@@ -126,3 +126,29 @@ test('uses the first won transition and ignores lead creation or later inactivit
     async (url: URL) => url.pathname.endsWith('/activity') ? page([]) : Response.json({ data: record }), () => {})
   expect(withoutHistory).not.toHaveProperty('crm_joined_on')
 })
+
+test('stores dates from matched client lists before the rate-limited detail stage', async () => {
+  const db = vi.fn(async (path: string, _method?: string, _data?: unknown) => {
+    if (path.startsWith('crm_sync_runs?select=')) return []
+    if (path === 'rpc/apply_activeflow_customer_dates') {
+      return { added: 1, updated: 0, clients_linked: 1, clients_unmatched: 0, error_count: 0 }
+    }
+    return null
+  })
+  const record = { id: 'won-fixture', name: 'לקוח בדיקה', status: 'closed_won', email: 'date@example.test' }
+  const fetcher = async (url: URL) => {
+    if (url.pathname.endsWith('/leads')) return page(url.searchParams.get('status') === 'closed_won' ? [record] : [])
+    if (url.pathname.endsWith('/clients')) return page([{
+      id: 'client-fixture', email: 'date@example.test', acquisitionDate: '2026-04-05',
+    }])
+    if (url.pathname.endsWith('/leads/won-fixture')) return new Response(null, { status: 429 })
+    throw Error('Unexpected CRM request')
+  }
+  await runActiveflowSync('fixture', db, 'fixture', fetcher)
+  const writes = db.mock.calls.filter(([path]) => path === 'rpc/apply_activeflow_customer_dates')
+  expect(writes).toHaveLength(1)
+  expect(writes[0]?.[2]).toMatchObject({ p_clients: [{
+    crm_id: 'lead:won-fixture', crm_joined_on: '2026-04-05', crm_joined_on_source: 'acquisition_date',
+  }] })
+  expect(db.mock.calls.at(-1)?.[2]).toMatchObject({ error_code: 'crm_rate_limit', next_kind: 'won_products', next_offset: 0 })
+})
