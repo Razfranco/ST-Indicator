@@ -88,6 +88,8 @@ export type ActiveflowClient = {
   purchased_products: string[]
   paid_purchase_verified: boolean
   closed_deal_verified: boolean
+  crm_joined_on: string | null
+  crm_joined_on_source: 'acquisition_date' | 'status_change' | 'paid_sale_date' | null
 }
 
 /** תוצאת ניסיון למימוש קופון מהאתר (הרשומה עצמה נשמרת באתר) */

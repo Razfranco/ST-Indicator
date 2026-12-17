@@ -4,7 +4,7 @@ import { serverEnv } from '../mentoring-ai/env.js'
 import { jsonError } from '../mentoring-ai/http.js'
 import {
   approvedLeadStatuses, enrichClosedActiveflowLead, fetchActiveflowClients, fetchClosedActiveflowLeads,
-  mapClosedActiveflowLead, readPaidActiveflowClient,
+  fetchWonLabels, mapClosedActiveflowLead, readPaidActiveflowClient,
 } from './client.js'
 
 const fields = ['added', 'updated', 'clients_linked', 'clients_unmatched', 'error_count']
@@ -78,6 +78,8 @@ export async function runActiveflowSync(runId, db, key, fetcher = fetch, budgetM
     if (Date.now() >= deadline) throw Error('time_budget')
   }
 
+  let wonLabels
+  const loadWonLabels = () => wonLabels ??= fetchWonLabels(key, fetcher)
   let clientRecords
   async function loadClientRecords() {
     if (clientRecords) return clientRecords
@@ -115,13 +117,13 @@ export async function runActiveflowSync(runId, db, key, fetcher = fetch, budgetM
         const results = await Promise.allSettled(records.map(async record => {
           if (!phase.status) return readPaidActiveflowClient(record, key, fetcher, ensureTime)
           if (!phase.details) return mapClosedActiveflowLead(record, phase.status)
-          return enrichClosedActiveflowLead(record, phase.status, peers, key, fetcher, ensureTime)
+          return enrichClosedActiveflowLead(record, phase.status, peers, key, fetcher, ensureTime, loadWonLabels)
         }))
         const error = results.find(result => result.status === 'rejected' && result.reason.message !== 'invalid_record')
         if (error) throw error.reason
         const clients = results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])
         if (clients.length) {
-          const counts = await db('rpc/apply_activeflow_verified_clients', 'POST', { p_clients: clients })
+          const counts = await db('rpc/apply_activeflow_customer_dates', 'POST', { p_clients: clients })
           for (const field of fields) totals[field] += counts[field]
         }
         totals.error_count += results.filter(result => result.status === 'rejected').length

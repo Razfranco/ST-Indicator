@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Users } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
+import { crmStartLabel } from '../../lib/crmCustomerStart'
+import { formatDate } from '../../lib/format'
 import { customerCards, type CustomerCardSources } from '../../lib/customerCards'
 import { getEffectiveStatus } from '../../lib/businessStats'
 import { usePeopleDirectory, useWebsiteLinkSync } from '../../lib/usePeople'
@@ -49,7 +51,7 @@ export function CustomerCardsPage() {
       readAllPages((from, to) => supabase.from('course_cohorts')
         .select('id,course_type').order('id').range(from, to).abortSignal(signal)),
       readAllPages((from, to) => supabase.from('activeflow_clients')
-        .select('id:crm_id,purchased_products').or('paid_purchase_verified.eq.true,closed_deal_verified.eq.true')
+        .select('id:crm_id,purchased_products,crm_joined_on,crm_joined_on_source').or('paid_purchase_verified.eq.true,closed_deal_verified.eq.true')
         .order('crm_id').range(from, to).abortSignal(signal)),
       readAllPages((from, to) => supabase.rpc('customer_card_tracks').order('id').range(from, to).abortSignal(signal)),
     ]).then(([subscriptions, enrollments, cohorts, crmClients, tracks]) => {
@@ -95,7 +97,7 @@ export function CustomerCardsPage() {
       : loading ? <Skeleton className="h-48 w-full rounded-xl" />
       : !rows.length ? <EmptyState icon={Users} title={cards.length ? 'לא נמצאו לקוחות לפי הסינון' : 'אין כרטיסי לקוח'} />
       : <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {rows.map(({ person, products }) => <li key={person.id} className="min-w-0">
+        {rows.map(({ person, products, crmStart }) => <li key={person.id} className="min-w-0">
           <Card className="h-full gap-3 p-4 shadow-xs">
             <div>
               <Link className="font-semibold hover:underline" to={'/business/people/' + person.id}>{person.full_name}</Link>
@@ -103,6 +105,9 @@ export function CustomerCardsPage() {
                 {[person.phone_key, person.email].filter(Boolean).map(contact => <bdi key={contact} className="me-2">{contact}</bdi>)}
               </p>}
             </div>
+            {crmStart && <p className="text-sm text-muted-foreground">
+              {crmStartLabel[crmStart.source]} · <time dateTime={crmStart.date}>{formatDate(crmStart.date)}</time>
+            </p>}
             {!products.length && <p className="text-sm text-muted-foreground">מוצר טרם זוהה ב־CRM</p>}
             <ul aria-label="מוצרים" className="flex flex-wrap gap-1.5">
               {products.map(product => <li key={product.label}>

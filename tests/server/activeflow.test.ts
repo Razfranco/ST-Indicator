@@ -19,10 +19,11 @@ test('anonymous and mentoring-only users cannot run the synchronization', async 
 test('imports only paid customers and reads products from sale items and verified customer fields', async () => {
   const db = vi.fn(async (path: string, _method?: string, data?: unknown) => {
     if (path.startsWith('crm_sync_runs?select=')) return []
-    if (path === 'rpc/apply_activeflow_verified_clients') {
+    if (path === 'rpc/apply_activeflow_customer_dates') {
       expect(data).toEqual({ p_clients: [{
         crm_id: 'paid', full_name: 'לקוח בדיקה', phone: null, email: 'synthetic@example.test',
-        source: null, crm_status: 'active', evidence: 'paid_sale', purchased_products: expect.arrayContaining(['קורס סווינג פרונטלי', 'ליווי אישי', 'מוצר דוגמה']),
+        source: null, crm_status: 'active', evidence: 'paid_sale', crm_joined_on: '2026-10-26',
+        crm_joined_on_source: 'paid_sale_date', purchased_products: expect.arrayContaining(['קורס סווינג פרונטלי', 'ליווי אישי', 'מוצר דוגמה']),
       }] })
       return { added: 1, updated: 0, clients_linked: 1, clients_unmatched: 0, error_count: 0 }
     }
@@ -38,7 +39,7 @@ test('imports only paid customers and reads products from sale items and verifie
       case 'clients/unpaid/sales': return page([{ id: 'draft-sale', status: 'draft' }])
       case 'clients/paid/sales':
         expect(url.searchParams.get('status')).toBe('paid')
-        return page([{ id: 'sale', status: 'paid' }])
+        return page([{ id: 'sale', status: 'paid', saleDate: '2026-10-25T22:30:00Z' }])
       case 'sales/sale': return Response.json({ data: { status: 'paid', items: [{ productName: 'קורס סווינג פרונטלי' }] } })
       case 'clients/paid': return Response.json({ data: {
         name: 'לקוח בדיקה', email: 'synthetic@example.test', status: 'active', tags: ['רכש ליווי אישי', 'מתעניין באינדיקטור'],
@@ -88,11 +89,40 @@ test('accepts exactly the approved closed statuses and looks for a course on lin
   const fetcher = vi.fn(async (url: URL) => {
     if (url.pathname.endsWith('/leads/won-fixture')) return Response.json({ data: { notes: 'מעוניין באינדיקטור' } })
     if (url.pathname.endsWith('/clients/client-fixture')) {
-      return Response.json({ data: { customFields: { 'שם הקורס': 'קורס אופציות' } } })
+      return Response.json({ data: { acquisitionDate: '2026-05-28', customFields: { 'שם הקורס': 'קורס אופציות' } } })
     }
     throw Error('Unexpected CRM request')
   })
   expect(await enrichClosedActiveflowLead(won, approvedLeadStatuses.closed_won,
     [{ id: 'client-fixture', name: 'אדם לדוגמה', phone: '+972505550123' }], 'fixture', fetcher, () => {}))
-    .toMatchObject({ crm_id: 'lead:won-fixture', purchased_products: ['קורס אופציות'] })
+    .toMatchObject({ crm_id: 'lead:won-fixture', purchased_products: ['קורס אופציות'],
+      crm_joined_on: '2026-05-28', crm_joined_on_source: 'acquisition_date' })
+})
+
+test('uses the first won transition and ignores lead creation or later inactivity dates', async () => {
+  const { enrichClosedActiveflowLead, fetchWonLabels } = await import('../../server/activeflow/client.js')
+  const record = {
+    id: 'closed-fixture', name: 'לקוח בדיקה', status: 'closed_won',
+    createdDate: '2026-01-01T10:00:00Z', updatedDate: '2026-12-17T12:00:00Z',
+    acquisitionDate: '2026-02-30',
+  }
+  const fetcher = vi.fn(async (url: URL) => {
+    if (url.pathname.endsWith('/leads/closed-fixture')) return Response.json({ data: record })
+    if (url.pathname.endsWith('/lookup/statuses')) return Response.json({ data: [
+      { value: 'closed_won', label: 'לקוח משלם' },
+    ] })
+    if (url.pathname.endsWith('/activity')) return page([
+      { actionType: 'status_update', description: 'Status changed from לקוח משלם to נסגרה עסקה (אך לא פעיל כרגע)', createdDate: '2026-12-10T10:00:00Z' },
+      { actionType: 'status_update', description: 'Status changed from Contacted to לקוח משלם', createdDate: '2026-12-06T10:00:00Z' },
+      { actionType: 'status_update', description: 'הסטטוס שונה מ־חדש ל־לקוח משלם', createdDate: '2026-11-12T22:30:00Z' },
+    ])
+    throw Error('Unexpected CRM request')
+  })
+  const result = await enrichClosedActiveflowLead(record, 'closed_won', [], 'fixture', fetcher, () => {},
+    () => fetchWonLabels('fixture', fetcher))
+  expect(result).toMatchObject({ crm_joined_on: '2026-11-13', crm_joined_on_source: 'status_change' })
+
+  const withoutHistory = await enrichClosedActiveflowLead(record, 'closed_won', [], 'fixture',
+    async (url: URL) => url.pathname.endsWith('/activity') ? page([]) : Response.json({ data: record }), () => {})
+  expect(withoutHistory).not.toHaveProperty('crm_joined_on')
 })

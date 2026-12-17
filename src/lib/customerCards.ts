@@ -1,4 +1,5 @@
 import type { Person, PersonLink, CourseType } from '../types/people.types'
+import { preferredCrmStart, type CrmStartFields } from './crmCustomerStart.ts'
 import type { WebsiteOrder } from './useWebsitePurchases'
 
 export type CustomerProduct = { label: string; indicatorStatus?: 'active' | 'former' | 'unknown' }
@@ -13,7 +14,7 @@ export type CustomerCardSources = {
   cohorts: Cohort[]
   orders: WebsiteOrder[]
   tracks: { person_id: string; name: string }[]
-  crmClients: { id: string; purchased_products: string[] }[]
+  crmClients: ({ id: string; purchased_products: string[] } & Partial<CrmStartFields>)[]
 }
 
 const indicatorLabel = 'אינדיקטור'
@@ -67,10 +68,12 @@ export function customerCards(sources: CustomerCardSources) {
     if (order.status !== 'paid' && order.status !== 'fulfilled') continue
     add(links.get('website_order:' + order.id), order.course ? order.product_name : indicatorLabel)
   }
+  const crmDates = new Map<string, Partial<CrmStartFields>[]>()
   for (const crm of sources.crmClients) {
     const person = links.get('crm_client:' + crm.id)
     if (!person) continue
     if (!products.has(person)) products.set(person, new Map())
+    crmDates.set(person, [...(crmDates.get(person) ?? []), crm])
     for (const product of crm.purchased_products) add(person, product)
   }
   for (const sub of sources.subscriptions) {
@@ -83,6 +86,6 @@ export function customerCards(sources: CustomerCardSources) {
     const orderedProducts = [...items.values()].sort((a, b) => {
       return Number(!!b.indicatorStatus) - Number(!!a.indicatorStatus) || a.label.localeCompare(b.label, 'he')
     })
-    return [{ person, products: orderedProducts }]
+    return [{ person, products: orderedProducts, crmStart: preferredCrmStart(crmDates.get(person.id) ?? []) }]
   })
 }

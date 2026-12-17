@@ -52,6 +52,66 @@ export function fetchClosedActiveflowLeads(status, page, key, fetcher = fetch) {
   return readPage('leads', page, { status, sortBy: 'createdDate', sortDirection: 'asc' }, key, fetcher)
 }
 
+const businessDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' })
+
+function crmDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:$|T)/u.test(value)) return null
+  const day = value.slice(0, 10)
+  const calendarDate = new Date(day + 'T00:00:00Z')
+  if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== day) return null
+  if (value === day) return day
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value)) return null
+  const timestamp = new Date(value)
+  if (!Number.isFinite(timestamp.getTime())) return null
+  return businessDay.format(timestamp)
+}
+
+const dateEvidence = (crm_joined_on, crm_joined_on_source) =>
+  crm_joined_on ? { crm_joined_on, crm_joined_on_source } : {}
+
+const acquisitionDate = record => crmDate(record?.acquisitionDate)
+
+const statusKey = value => typeof value === 'string'
+  ? value.trim().toLowerCase().replace(/[_-]+/gu, ' ').replace(/\s+/gu, ' ')
+  : ''
+
+const defaultWonLabels = ['won', 'closed won', 'נסגרה עסקה', 'עסקה נסגרה']
+
+export async function fetchWonLabels(key, fetcher) {
+  const statuses = await readActiveflow('lookup/statuses', { entityType: 'lead' }, key, fetcher)
+  if (!Array.isArray(statuses)) throw Error('crm_response_invalid')
+  return [...defaultWonLabels, ...statuses
+    .filter(status => ['won', 'closed won'].includes(statusKey(status?.value)))
+    .map(status => statusKey(status?.label)).filter(Boolean)]
+}
+
+function transitionDate(activity, wonLabels) {
+  if (activity?.actionType !== 'status_update' || typeof activity.description !== 'string') return null
+  const change = activity.description.match(/^status changed from (.+?) to (.+)$/iu)
+    ?? activity.description.match(/^(?:הסטטוס|סטטוס) (?:השתנה|שונה) מ[-־ ]?(.+?) ל[-־ ]?(.+)$/u)
+  if (!change || wonLabels.includes(statusKey(change[1])) || !wonLabels.includes(statusKey(change[2]))) return null
+  return crmDate(activity.createdDate)
+}
+
+async function findWonDate(path, key, fetcher, checkBudget, wonLabels) {
+  let earliest = null
+  for (let page = 1, more = true; more; page++) {
+    checkBudget()
+    let activity
+    try { activity = await readPage(path + '/activity', page, {}, key, fetcher) }
+    catch (error) {
+      if (error.message === 'crm_not_found') return earliest
+      throw error
+    }
+    for (const item of activity.items) {
+      const date = transitionDate(item, wonLabels)
+      if (date && (!earliest || date < earliest)) earliest = date
+    }
+    more = activity.more
+  }
+  return earliest
+}
+
 const knownProductTags = [
   [/^(?:מנוי |לקוח )?אינדיקטור$/u, 'אינדיקטור'],
   [/^(?:קורס )?(?:פרונטלי סווינג|סווינג פרונטלי)$/u, 'קורס סווינג פרונטלי'],
@@ -97,6 +157,7 @@ export async function readPaidActiveflowClient(record, key, fetcher, checkBudget
   const path = 'clients/' + encodeURIComponent(id)
   const paidItems = []
   let paid = false
+  let firstPaidSale = null
   for (let page = 1, more = true; more; page++) {
     checkBudget()
     const sales = await readPage(path + '/sales', page, { status: 'paid' }, key, fetcher)
@@ -111,13 +172,19 @@ export async function readPaidActiveflowClient(record, key, fetcher, checkBudget
       if (text(details.status, 50)?.toLowerCase() !== 'paid') continue
       if (!Array.isArray(details.items)) throw Error('crm_response_invalid')
       paid = true
+      const saleDate = crmDate(details.saleDate) ?? crmDate(sale.saleDate)
+      if (saleDate && (!firstPaidSale || saleDate < firstPaidSale)) firstPaidSale = saleDate
       paidItems.push(...details.items)
     }
   }
   if (!paid) return null
   checkBudget()
   const profile = { ...record, ...await readActiveflow(path, {}, key, fetcher) }
-  return mapCustomer(profile, id, paidItems, 'paid_sale')
+  return {
+    ...mapCustomer(profile, id, paidItems, 'paid_sale'),
+    ...dateEvidence(firstPaidSale, 'paid_sale_date'),
+    ...dateEvidence(acquisitionDate(profile), 'acquisition_date'),
+  }
 }
 
 function mapCustomer(profile, id, paidItems, evidence) {
@@ -134,7 +201,10 @@ export function mapClosedActiveflowLead(record, status) {
   if (text(record?.status, 200) !== status || !Object.values(approvedLeadStatuses).includes(status)) return null
   const id = text(record.id, 200)
   if (!id) throw Error('invalid_record')
-  return mapCustomer(record, 'lead:' + id, [], 'closed_deal')
+  return {
+    ...mapCustomer(record, 'lead:' + id, [], 'closed_deal'),
+    ...dateEvidence(acquisitionDate(record), 'acquisition_date'),
+  }
 }
 
 function phoneKey(value) {
@@ -160,20 +230,35 @@ async function readExistingProfile(path, key, fetcher) {
   }
 }
 
-export async function enrichClosedActiveflowLead(record, status, peerClients, key, fetcher, checkBudget) {
+export async function enrichClosedActiveflowLead(
+  record, status, peerClients, key, fetcher, checkBudget, loadWonLabels = async () => defaultWonLabels,
+) {
   const mapped = mapClosedActiveflowLead(record, status)
-  if (!mapped || mapped.purchased_products.length) return mapped
+  if (!mapped || (mapped.purchased_products.length && mapped.crm_joined_on)) return mapped
   const peer = matchingClient(mapped, peerClients)
-  const productsOnClient = peer ? cleanProducts([], peer) : []
-  if (productsOnClient.length) return { ...mapped, purchased_products: productsOnClient }
+  const peerPath = peer?.id ? 'clients/' + encodeURIComponent(peer.id) : null
+  const leadPath = 'leads/' + encodeURIComponent(record.id)
+  let products = mapped.purchased_products.length ? mapped.purchased_products : cleanProducts([], peer ?? {})
+  let joinedOn = mapped.crm_joined_on ?? acquisitionDate(peer)
+  if (products.length && joinedOn) return { ...mapped, purchased_products: products, ...dateEvidence(joinedOn, 'acquisition_date') }
 
   checkBudget()
-  const profile = await readExistingProfile('leads/' + encodeURIComponent(record.id), key, fetcher)
+  const profile = await readExistingProfile(leadPath, key, fetcher)
   if (profile?.status && profile.status !== status) return null
   const enriched = mapClosedActiveflowLead({ ...record, ...profile, status }, status)
-  if (enriched.purchased_products.length || !peer?.id) return enriched
+  if (enriched.purchased_products.length) products = enriched.purchased_products
+  joinedOn ??= enriched.crm_joined_on
+  if (peerPath && (!products.length || !joinedOn)) {
+    checkBudget()
+    const client = await readExistingProfile(peerPath, key, fetcher)
+    if (!products.length && client) products = cleanProducts([], client)
+    joinedOn ??= acquisitionDate(client)
+  }
 
+  if (joinedOn) return { ...enriched, purchased_products: products, ...dateEvidence(joinedOn, 'acquisition_date') }
   checkBudget()
-  const peerDetails = await readExistingProfile('clients/' + encodeURIComponent(peer.id), key, fetcher)
-  return peerDetails ? { ...enriched, purchased_products: cleanProducts([], peerDetails) } : enriched
+  const wonLabels = await loadWonLabels()
+  const changedOn = await findWonDate(leadPath, key, fetcher, checkBudget, wonLabels)
+    ?? (peerPath ? await findWonDate(peerPath, key, fetcher, checkBudget, wonLabels) : null)
+  return { ...enriched, purchased_products: products, ...dateEvidence(changedOn, 'status_change') }
 }

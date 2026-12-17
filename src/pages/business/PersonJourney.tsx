@@ -4,6 +4,8 @@ import { Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { usePersonJourneyData } from '../../lib/useJourney'
 import { attendanceStats, homeworkStats, personJourney } from '../../lib/customerJourney'
+import { crmStartLabel, preferredCrmStart, type CrmStartFields } from '../../lib/crmCustomerStart'
+import { formatDate } from '../../lib/format'
 import type { PersonRecords } from '../../lib/personProfile'
 import { Section } from '../../components/BusinessFormControls'
 import { KpiTile } from '../../components/page/KpiTile'
@@ -28,20 +30,23 @@ const submissionTone: Record<SubmissionStatus, 'positive' | 'warning' | 'negativ
 const day = (v: string | null | undefined) => v ? new Date(v.length === 10 ? v + 'T12:00:00' : v).toLocaleDateString('he-IL') : '—'
 
 /** לשונית "מסע לקוח": מסלולים, נוכחות, שיעורי בית והשלבים המרכזיים */
-export function PersonJourney({ personId, records, mentorName }: {
+export function PersonJourney({ personId, records, crmClients, hasCrmLink, mentorName }: {
   personId: string
   records: PersonRecords | null
+  crmClients: CrmStartFields[]
+  hasCrmLink: boolean
   mentorName: (id: string) => string
 }) {
   const enrollmentIds = useMemo(() => records?.enrollments.map(e => e.id) ?? [], [records])
   const cohortIds = useMemo(() => [...new Set(records?.enrollments.map(e => e.cohort_id) ?? [])], [records])
   const data = usePersonJourneyData(personId, enrollmentIds, cohortIds)
-  const [panel, setPanel] = useState<{ editing: CustomerTrackWithTrack | null } | null>(null)
+  const [panel, setPanel] = useState<{ editing: CustomerTrackWithTrack | null; startedOn?: string | null } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<CustomerTrackWithTrack | null>(null)
 
   if (!records || data.loading) return <Skeleton className="h-40 w-full rounded-xl" />
 
   const tracks = data.tracks
+  const crmStart = preferredCrmStart(crmClients)
   const tracksById = new Map(tracks.map(t => [t.id, t]))
   const steps = personJourney(records, tracks, mentorName)
   const leadSource = [...records.leads].sort((a, b) => a.created_at.localeCompare(b.created_at))[0]?.source
@@ -85,6 +90,10 @@ export function PersonJourney({ personId, records, mentorName }: {
       </div>
 
       <Section title={`מסלולים (${tracks.length})`}>
+        {crmStart && <p className="text-sm text-muted-foreground">
+          {crmStartLabel[crmStart.source]} · <time dateTime={crmStart.date}>{formatDate(crmStart.date)}</time>
+        </p>}
+        {crmClients.length > 0 && !crmStart && <p className="text-sm text-muted-foreground">תאריך הצטרפות ב־CRM טרם זוהה.</p>}
         {firstIndicator && <p className="text-sm text-muted-foreground">יש מנוי אינדיקטור מ-{day(firstIndicator.subscription_start_date)}</p>}
         {tracks.length === 0 ? (
           <p className="text-sm text-muted-foreground">עוד לא הוזנו מסלולים. הוסיפו את המסלול שהלקוח לקח אצלנו, למשל קורס או קורס + אינדיקטור.</p>
@@ -115,7 +124,9 @@ export function PersonJourney({ personId, records, mentorName }: {
             })}
           </ul>
         )}
-        <div><Button variant="outline" onClick={() => setPanel({ editing: null })}><Plus />הוספת מסלול</Button></div>
+        <div><Button variant="outline" onClick={() => setPanel({
+          editing: null, startedOn: hasCrmLink ? (tracks.length ? null : crmStart?.date ?? null) : undefined,
+        })}><Plus />הוספת מסלול</Button></div>
       </Section>
 
       {perCohort.map(({ en, att, hw, assignments }) => {
@@ -160,7 +171,7 @@ export function PersonJourney({ personId, records, mentorName }: {
         )}
       </Section>
 
-      <TrackPanel open={panel !== null} personId={personId} editing={panel?.editing ?? null} personTracks={tracks}
+      <TrackPanel open={panel !== null} personId={personId} editing={panel?.editing ?? null} personTracks={tracks} defaultStartedOn={panel?.startedOn}
         onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void data.reload() }} />
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(next: boolean) => !next && setPendingDelete(null)}>

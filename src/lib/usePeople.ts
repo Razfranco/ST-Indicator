@@ -1,3 +1,4 @@
+import type { ActiveflowClient } from '../types/business.types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { readAllPages } from './supabasePages'
@@ -130,4 +131,22 @@ export function sourcePath(link: PersonLink): string | null {
     case 'website_order': return '/business/orders/' + link.source_id
     default: return null
   }
+}
+
+/** נתוני CRM לפי קישורי האדם, כולל כרטיסים שאוחדו. */
+export function useActiveflowClients(clientIds: string[]) {
+  const idsKey = JSON.stringify(clientIds)
+  const [data, setData] = useState<{ key: string; clients: ActiveflowClient[] }>()
+  useEffect(() => {
+    const ids: string[] = JSON.parse(idsKey)
+    if (!ids.length) return
+    const controller = new AbortController()
+    void supabase.from('activeflow_clients').select('*').in('crm_id', ids)
+      .or('paid_purchase_verified.eq.true,closed_deal_verified.eq.true')
+      .order('crm_id').abortSignal(controller.signal).then(result => {
+        if (!controller.signal.aborted && !result.error) setData({ key: idsKey, clients: result.data })
+      })
+    return () => controller.abort()
+  }, [idsKey])
+  return data?.key === idsKey ? data.clients : []
 }

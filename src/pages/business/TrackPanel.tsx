@@ -27,12 +27,12 @@ function israelToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
 }
 
-function draftFrom(t: CustomerTrackWithTrack | null): Draft {
+function draftFrom(t: CustomerTrackWithTrack | null, defaultStartedOn?: string | null): Draft {
   return {
     track_id: t?.track_id ?? '',
     new_name: '',
     new_trial: false,
-    started_on: t?.started_on ?? israelToday(),
+    started_on: t?.started_on ?? (defaultStartedOn === undefined ? israelToday() : defaultStartedOn ?? ''),
     upgraded_from: t?.upgraded_from ?? '',
     trial_outcome: t?.trial_outcome ?? '',
     trial_outcome_on: t?.trial_outcome_on ?? '',
@@ -41,19 +41,20 @@ function draftFrom(t: CustomerTrackWithTrack | null): Draft {
 }
 
 /** הוספה ועריכה של מסלול שהלקוח לקח אצלנו */
-export function TrackPanel({ open, personId, editing, personTracks, onClose, onSaved }: {
+export function TrackPanel({ open, personId, editing, personTracks, defaultStartedOn, onClose, onSaved }: {
   open: boolean
   personId: string
   editing: CustomerTrackWithTrack | null
   personTracks: CustomerTrackWithTrack[]
+  defaultStartedOn?: string | null
   onClose: () => void
   onSaved: () => void
 }) {
   const { tracks: catalog, error: catalogError, reload: reloadCatalog } = useTrackCatalog()
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(editing))
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(editing, defaultStartedOn))
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => { if (open) setDraft(draftFrom(editing)) }, [open, editing])
+  useEffect(() => { if (open) setDraft(draftFrom(editing, defaultStartedOn)) }, [open, editing, defaultStartedOn])
 
   const isNew = draft.track_id === NEW
   const chosen = catalog.find(t => t.id === draft.track_id)
@@ -121,7 +122,7 @@ export function TrackPanel({ open, personId, editing, personTracks, onClose, onS
             </label>
           </div>
         )}
-        <Field label="תאריך התחלה" required>
+        <Field label="תאריך התחלה" required hint={!editing && defaultStartedOn ? 'התאריך הוצע לפי ActiveFlow ואפשר לערוך אותו.' : undefined}>
           <input type="date" value={draft.started_on} required onChange={e => set({ started_on: e.target.value })} className={inputClass} />
         </Field>
         {others.length > 0 && (

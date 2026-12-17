@@ -99,3 +99,29 @@ test('verified closed deals add a person and course without marking a payment or
     await db.close()
   }
 })
+
+test('stores dated CRM evidence without replacing a manually edited track start', async () => {
+  const db = await freshDb()
+  try {
+    const write = 'select public.apply_activeflow_customer_dates($1::jsonb)'
+    const client = {
+      crm_id: 'lead:dated-fixture', full_name: 'לקוחה לדוגמה', crm_status: 'closed_won', evidence: 'closed_deal',
+      crm_joined_on: '2026-05-03', crm_joined_on_source: 'acquisition_date',
+    }
+    await db.query(write, [JSON.stringify([client])])
+    await db.query(`insert into public.customer_tracks(person_id, track_id, started_on)
+      select person_id, (select id from public.business_tracks where name = 'קורס נוסטרו פרונטלי'), date '2026-05-10'
+      from public.activeflow_clients where crm_id = 'lead:dated-fixture'`)
+    await db.query(write, [JSON.stringify([{ ...client, crm_joined_on: '2026-04-29', crm_joined_on_source: 'status_change' }])])
+    await db.query(write, [JSON.stringify([{ ...client, crm_joined_on: null, crm_joined_on_source: null }])])
+    const { rows: [saved] } = await db.query(`
+      select a.crm_joined_on::text, a.crm_joined_on_source, t.started_on::text
+      from public.activeflow_clients a join public.customer_tracks t on t.person_id = a.person_id
+      where a.crm_id = 'lead:dated-fixture'`)
+    assert.deepEqual(saved, { crm_joined_on: '2026-04-29', crm_joined_on_source: 'status_change', started_on: '2026-05-10' })
+    const business = await makeUser(db, { business: true })
+    await assert.rejects(asUser(db, business, tx => tx.query(write, [JSON.stringify([client])])), /permission denied/)
+  } finally {
+    await db.close()
+  }
+})

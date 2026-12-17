@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
-import { usePeopleDirectory, useWebsiteLinkSync, loadPersonRecords, sourceLabel, sourcePath } from '../../lib/usePeople'
+import { useActiveflowClients, usePeopleDirectory, useWebsiteLinkSync, loadPersonRecords, sourceLabel, sourcePath } from '../../lib/usePeople'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { useProfiles } from '../../lib/useProfiles'
 import { personHats, personTimeline, hatLabel, courseTypeLabel, type PersonRecords } from '../../lib/personProfile'
@@ -39,6 +39,8 @@ export function PersonPage() {
   const { profiles } = useProfiles()
   const person = people.find(p => p.id === id)
   const links = useMemo(() => allLinks.filter(l => l.person_id === id), [allLinks, id])
+  const crmClientIds = links.filter(link => link.source_type === 'crm_client').map(link => link.source_id)
+  const crmClients = useActiveflowClients(crmClientIds)
   const [records, setRecords] = useState<PersonRecords | null>(null)
   const [billings, setBillings] = useState<CustomerBilling[]>([])
   const [error, setError] = useState('')
@@ -120,7 +122,7 @@ export function PersonPage() {
           {!hats.length && !siteLoading && <span className="text-sm text-muted-foreground">אין עדיין פעילות</span>}
         </div>
         {person.notes && <p className="whitespace-pre-wrap text-sm">{person.notes}</p>}
-        <ActiveflowPersonStatus clientIds={links.filter(link => link.source_type === 'crm_client').map(link => link.source_id)} />
+        <ActiveflowPersonStatus records={crmClients} />
         {pending.length > 0 && (
           <Alert>
             <AlertDescription className="flex flex-wrap items-center gap-2">
@@ -142,7 +144,7 @@ export function PersonPage() {
         ))}
       </nav>
 
-      {tab === 'journey' && <PersonJourney personId={person.id} records={records} mentorName={mentorName} />}
+      {tab === 'journey' && <PersonJourney personId={person.id} records={records} crmClients={crmClients} hasCrmLink={crmClientIds.length > 0} mentorName={mentorName} />}
 
       {tab === 'timeline' && (
         <Card className="p-5 shadow-sm">
