@@ -27,6 +27,16 @@ test('a lead in a trial that has not expired yet is an active trial, a plain irr
   assert.deepEqual(personHats({ ...empty, leads: [{ status: 'not_relevant', trial_week_expiry: null }] }, now), [{ hat: 'lead', active: false }])
 })
 
+test('removing a coupon from trials hides its active badge but keeps redemption history', () => {
+  const coupon = { redeemed_at: '2026-12-01', expires_at: '2026-12-31', archived_at: '2026-12-10' }
+  const records = { ...empty, trials: [coupon] }
+  assert.deepEqual(personHats(records, now), [])
+  assert.equal(personTimeline(records)[0].title, 'מימש קופון ניסיון לאינדיקטור')
+  assert.deepEqual(personHats({ ...empty, trials: [coupon, { ...coupon, archived_at: null }] }, now), [
+    { hat: 'trial', active: true },
+  ])
+})
+
 test('timeline merges every source newest first and links back to the original screens', () => {
   const t = personTimeline({
     ...empty,

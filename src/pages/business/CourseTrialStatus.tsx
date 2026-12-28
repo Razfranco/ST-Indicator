@@ -25,12 +25,13 @@ export function CourseTrialStatus({ trial, outcomes, showCode = false }: {
         <>
           <p className="text-xs text-muted-foreground">
             מימוש {formatDateTime(trial.redeemed_at)}
-            {trial.expires_at && <> · סיום {formatDateTime(trial.expires_at)}</>}
+            {trial.expires_at && <> · {trial.archived_at ? 'סיום מקורי' : 'סיום'} {formatDateTime(trial.expires_at)}</>}
           </p>
+          {trial.archived_at && <StatusBadge tone="neutral">הוסר מרשימת הניסיון</StatusBadge>}
           {phase === 'active' ? (
-            <StatusBadge tone="info">
-              {trial.access_removed_at ? 'הגישה הוסרה' : 'בתקופת ניסיון'}
-            </StatusBadge>
+            <StatusBadge tone="info">בתקופת ניסיון</StatusBadge>
+          ) : phase === 'archived' ? null : phase === 'access_removed' ? (
+            <StatusBadge tone="neutral">הגישה הוסרה</StatusBadge>
           ) : !phase ? <p>מועד סיום הניסיון אינו זמין</p> : !outcomes ? (
             <p>תקופת הניסיון הסתיימה · תוצאת הרכישה אינה זמינה כרגע</p>
           ) : (
@@ -38,7 +39,7 @@ export function CourseTrialStatus({ trial, outcomes, showCode = false }: {
               {trialPhaseLabel[phase]}
             </StatusBadge>
           )}
-          {phase === 'active' && !trial.access_granted_at && !trial.access_removed_at && (
+          {phase === 'active' && !trial.access_granted_at && (
             <p className="text-xs text-muted-foreground">ממתין למתן גישה ב־TradingView</p>
           )}
         </>

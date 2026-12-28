@@ -3,14 +3,23 @@ import type { WebsiteOrder, WebsiteTrial } from './useWebsitePurchases'
 import type { TrialPhase } from './trialPhase'
 
 export function websiteTrialPhase(
-  trial: Pick<WebsiteTrial, 'redeemed_at' | 'expires_at'>,
+  trial: Pick<WebsiteTrial, 'redeemed_at' | 'expires_at' | 'archived_at' | 'access_removed_at'>,
   outcome?: TrialOutcome,
   now = Date.now(),
-): TrialPhase | null {
+): TrialPhase | 'archived' | 'access_removed' | null {
   if (!trial.redeemed_at || !trial.expires_at) return null
   const expiry = Date.parse(trial.expires_at)
   if (!Number.isFinite(expiry)) return null
-  return now < expiry ? 'active' : outcome ?? 'expired'
+  if (now >= expiry) return outcome ?? 'expired'
+  if (trial.archived_at) return 'archived'
+  if (trial.access_removed_at) return 'access_removed'
+  return 'active'
+}
+
+export function websiteTrialNeedsAttention(trial: WebsiteTrial, now = Date.now()) {
+  if (!trial.redeemed_at || trial.archived_at) return false
+  return !trial.access_granted_at || !trial.notified_at ||
+    (!trial.access_removed_at && !!trial.expires_at && Date.parse(trial.expires_at) <= now + 7 * 86400000)
 }
 
 /** Display canonical website records without copying them into the legacy leads table. */

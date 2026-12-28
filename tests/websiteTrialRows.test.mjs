@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatTrialExpiry } from '../src/lib/format.ts'
-import { grantedTrialRows, websiteTrialPhase } from '../src/lib/websiteTrialRows.ts'
+import { grantedTrialRows, websiteTrialNeedsAttention, websiteTrialPhase } from '../src/lib/websiteTrialRows.ts'
 
 const order = { id: 'order-1', full_name: 'Test buyer', email: 'test@example.com', phone: '0500000000', status: 'paid' }
 const trial = { id: 'trial-1', order_id: order.id, redeemed_at: '2026-11-04T11:32:08Z', expires_at: '2026-12-04T11:32:08Z', access_granted_at: '2026-11-04T12:00:00Z', access_removed_at: null, notified_at: '2026-11-04T11:32:09Z', tradingview_username: 'Trader' }
@@ -34,7 +34,15 @@ test('removed access remains visible as history, with resolved attention', () =>
 })
 
 test('archived coupon trials stay out of the operational table', () => {
-  assert.equal(grantedTrialRows([order], [{ ...trial, archived_at: '2026-11-05T12:00:00Z' }]).length, 0)
+  const archived = { ...trial, archived_at: '2026-11-05T12:00:00Z' }
+  const end = Date.parse(archived.expires_at)
+  assert.equal(grantedTrialRows([order], [archived]).length, 0)
+  assert.equal(websiteTrialPhase(archived, undefined, end - 1), 'archived')
+  assert.equal(websiteTrialPhase(archived, 'purchased', end), 'purchased')
+  assert.equal(websiteTrialNeedsAttention(archived, end - 1), false)
+  assert.equal(websiteTrialNeedsAttention({ ...archived, notified_at: null }, end - 1), false)
+  assert.equal(websiteTrialNeedsAttention(trial, end - 1), true)
+  assert.equal(websiteTrialPhase({ ...trial, access_removed_at: '2026-11-05T12:00:00Z' }, undefined, end - 1), 'access_removed')
 })
 
 test('trial expiry uses a padded date without time for both date columns and timestamps', () => {

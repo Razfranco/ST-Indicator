@@ -113,7 +113,6 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
               {(t || o.course) && (
                 <>
                   <CourseTrialStatus trial={t} outcomes={outcomes} showCode />
-                  {t?.archived_at && <p>הוסר מרשימת תקופות הניסיון. פרטי הרכישה והמימוש נשמרו.</p>}
                   {t && !t.redeemed_at && !t.archived_at && <a
                     className="inline-flex min-h-11 items-center underline"
                     href="https://sharktradebom.com/indicator/trial"

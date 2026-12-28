@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useCustomers } from './useCustomers'
 import { useLeads } from './useLeads'
 import { useWebsitePurchases } from './useWebsitePurchases'
+import { websiteTrialNeedsAttention } from './websiteTrialRows'
 import { usePeopleDirectory } from './usePeople'
 import { customerExpiringSoon, leadAttentionReason, needsAccessRemoval } from './businessStats'
 
@@ -14,13 +15,7 @@ export function useBusinessAttention() {
 
   return useMemo(() => {
     const autoLinks = personLinks.filter((l) => l.method === 'auto' && !l.reviewed_at)
-    const websiteAttention = trials.filter(
-      (t) =>
-        t.redeemed_at &&
-        (!t.access_granted_at ||
-          !t.notified_at ||
-          (!t.access_removed_at && new Date(t.expires_at!).getTime() <= Date.now() + 7 * 86400000)),
-    )
+    const websiteAttention = trials.filter(t => websiteTrialNeedsAttention(t))
     const expiredCustomers = customers.filter(needsAccessRemoval)
     const expiringSoonCustomers = customers.filter(customerExpiringSoon)
     const followUpLeads = leads.filter((l) => {

@@ -2,6 +2,7 @@ import type { Customer, Lead } from '../types/business.types'
 import type { MentorAssignment, MentorshipMeeting, Student } from '../types/mentorship.types'
 import type { CourseCohort, CourseEnrollment, CourseType } from '../types/people.types'
 import type { WebsiteOrder, WebsiteTrial } from './useWebsitePurchases'
+import { websiteTrialPhase } from './websiteTrialRows.ts'
 
 /** כל מה שמקושר לאדם אחד, אחרי טעינה מהמקורות השונים */
 export type PersonRecords = {
@@ -49,7 +50,9 @@ export function personHats(r: PersonRecords, now = Date.now()): PersonHat[] {
     if (l.status === 'trial_week') add('trial', isFuture(l.trial_week_expiry, now - 86_400_000))
     else add('lead', l.status === 'relevant')
   }
-  for (const t of r.trials) if (t.redeemed_at) add('trial', isFuture(t.expires_at, now))
+  for (const t of r.trials) if (t.redeemed_at && !t.archived_at) {
+    add('trial', websiteTrialPhase(t, undefined, now) === 'active')
+  }
   for (const c of r.customers) add('indicator', c.status === 'active')
   for (const o of r.orders) {
     if (!PAID.has(o.status)) continue
