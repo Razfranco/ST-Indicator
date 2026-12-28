@@ -1,5 +1,6 @@
-import { formatTrialExpiry } from '../../lib/format'
 import { useState } from 'react'
+import { useWebsiteTrialOutcomes } from '../../lib/useWebsiteTrialOutcomes'
+import { CourseTrialStatus } from './CourseTrialStatus'
 import { Link, useParams } from 'react-router-dom'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
 import { Card } from '../../components/ui/card'
@@ -10,6 +11,8 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
       useWebsitePurchases(),
     [search, setSearch] = useState('')
   const { id } = useParams()
+  const { outcomes, error: outcomeError } = useWebsiteTrialOutcomes(asOf)
+  const byOrder = new Map(trials.map(trial => [trial.order_id, trial]))
   const purchases = orders.filter((o) => o.course)
   const people = [
     ...new Set(purchases.map((o) => o.email.trim().toLowerCase())),
@@ -25,7 +28,7 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
           o.full_name,
           o.email,
           o.phone,
-          trials.find((t) => t.order_id === o.id)?.code ?? '',
+          byOrder.get(o.id)?.code ?? '',
         ].some((v) => v.toLowerCase().includes(search.toLowerCase())),
       )
   return (
@@ -35,9 +38,9 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
         count={!orderDetails && !selected ? people.length : undefined}
         description={!orderDetails ? 'רכישות שאומתו באתר מסונכרנות אוטומטית. הקופון אישי וחד־פעמי; 30 ימי הניסיון מתחילים במימוש.' : undefined}
       />
-      {error && (
+      {(error || outcomeError) && (
         <p role="alert" className="text-destructive">
-          {error}
+          {error || outcomeError}
         </p>
       )}
       {loading && <p>טוען…</p>}
@@ -67,7 +70,7 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         {display.map((o) => {
-          const t = trials.find((t) => t.order_id === o.id)
+          const t = byOrder.get(o.id)
           return (
             <Card key={o.id} className="p-5 space-y-3">
               <h3 className="font-semibold">
@@ -107,29 +110,20 @@ export function WebsiteCoursesPage({ coupons = false, orderDetails = false }: { 
                   o.tradingview_username ??
                   'טרם נמסר'}
               </p>
-              {t ? (
+              {(t || o.course) && (
                 <>
-                  <p>
-                    קופון אישי: <strong dir="ltr">{t.code}</strong>
-                  </p>
-                  <p>
-                    {t.redeemed_at
-                      ? `מומש ב־${new Date(t.redeemed_at).toLocaleString('he-IL')} · סיום: ${formatTrialExpiry(t.expires_at)}`
-                      : 'טרם מומש · תקופת הניסיון טרם התחילה'}
-                  </p>
-                  {t.archived_at && <p>הוסר מרשימת תקופות הניסיון. פרטי הרכישה והמימוש נשמרו.</p>}
-                  <a
+                  <CourseTrialStatus trial={t} outcomes={outcomes} showCode />
+                  {t?.archived_at && <p>הוסר מרשימת תקופות הניסיון. פרטי הרכישה והמימוש נשמרו.</p>}
+                  {t && !t.redeemed_at && !t.archived_at && <a
                     className="inline-flex min-h-11 items-center underline"
                     href="https://sharktradebom.com/indicator/trial"
                     target="_blank"
                     rel="noreferrer"
                   >
                     קישור למימוש הניסיון
-                  </a>
+                  </a>}
                 </>
-              ) : !orderDetails || o.course ? (
-                <p>לרכישה זו אין קופון ניסיון.</p>
-              ) : null}
+              )}
             </Card>
           )
         })}

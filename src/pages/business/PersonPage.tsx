@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import { useActiveflowClients, usePeopleDirectory, useWebsiteLinkSync, loadPersonRecords, sourceLabel, sourcePath } from '../../lib/usePeople'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
+import { useWebsiteTrialOutcomes } from '../../lib/useWebsiteTrialOutcomes'
+import { CourseTrialStatus } from './CourseTrialStatus'
 import { useProfiles } from '../../lib/useProfiles'
 import { personHats, personTimeline, hatLabel, courseTypeLabel, type PersonRecords } from '../../lib/personProfile'
 import { personPhoneKey } from '../../lib/personKeys'
@@ -34,7 +36,8 @@ export function PersonPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const { people, links: allLinks, loading: dirLoading, error: dirError, reload } = usePeopleDirectory()
-  const { orders, trials, loading: siteLoading } = useWebsitePurchases()
+  const { orders, trials, asOf, loading: siteLoading } = useWebsitePurchases()
+  const { outcomes, error: outcomeError } = useWebsiteTrialOutcomes(asOf)
   useWebsiteLinkSync(orders, trials, allLinks, reload)
   const { profiles } = useProfiles()
   const person = people.find(p => p.id === id)
@@ -217,11 +220,15 @@ export function PersonPage() {
           ))}
           {records.orders.length > 0 && (
             <Section title="רכישות באתר">
+              {outcomeError && <p role="alert" className="text-destructive">{outcomeError}</p>}
               <ul className="divide-y divide-border text-sm">
                 {records.orders.map(o => (
-                  <li key={o.id} className="flex flex-wrap justify-between gap-2 py-2">
-                    <Link to={'/business/orders/' + o.id} className="font-medium hover:underline">{o.product_name}</Link>
-                    <span className="text-muted-foreground">{formatILS(o.amount)} · {o.status} · {fmtDate(o.paid_at ?? o.created_at)}</span>
+                  <li key={o.id} className="space-y-2 py-2">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <Link to={'/business/orders/' + o.id} className="font-medium hover:underline">{o.product_name}</Link>
+                      <span className="text-muted-foreground">{formatILS(o.amount)} · {o.status} · {fmtDate(o.paid_at ?? o.created_at)}</span>
+                    </div>
+                    {o.course && <CourseTrialStatus trial={trials.find(t => t.order_id === o.id)} outcomes={outcomes} />}
                   </li>
                 ))}
               </ul>

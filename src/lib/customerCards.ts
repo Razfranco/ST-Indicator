@@ -44,6 +44,7 @@ function productName(label: string): string {
 export function customerCards(sources: CustomerCardSources) {
   const links = new Map(sources.links.map(link => [link.source_type + ':' + link.source_id, link.person_id]))
   const products = new Map<string, Map<string, CustomerProduct>>()
+  const courseOrdersByPerson = new Map<string, WebsiteOrder[]>()
   const add = (personId: string | null | undefined, label: string, indicatorStatus?: CustomerProduct['indicatorStatus']) => {
     const normalized = productName(label)
     if (!personId || !normalized) return
@@ -66,7 +67,13 @@ export function customerCards(sources: CustomerCardSources) {
   }
   for (const order of sources.orders) {
     if (order.status !== 'paid' && order.status !== 'fulfilled') continue
-    add(links.get('website_order:' + order.id), order.course ? order.product_name : indicatorLabel)
+    const personId = links.get('website_order:' + order.id)
+    if (order.course && personId) {
+      const courses = courseOrdersByPerson.get(personId) ?? []
+      courses.push(order)
+      courseOrdersByPerson.set(personId, courses)
+    }
+    add(personId, order.course ? order.product_name : indicatorLabel)
   }
   const crmDates = new Map<string, Partial<CrmStartFields>[]>()
   for (const crm of sources.crmClients) {
@@ -86,6 +93,9 @@ export function customerCards(sources: CustomerCardSources) {
     const orderedProducts = [...items.values()].sort((a, b) => {
       return Number(!!b.indicatorStatus) - Number(!!a.indicatorStatus) || a.label.localeCompare(b.label, 'he')
     })
-    return [{ person, products: orderedProducts, crmStart: preferredCrmStart(crmDates.get(person.id) ?? []) }]
+    return [{
+      person, products: orderedProducts, crmStart: preferredCrmStart(crmDates.get(person.id) ?? []),
+      courseOrders: courseOrdersByPerson.get(person.id) ?? [],
+    }]
   })
 }

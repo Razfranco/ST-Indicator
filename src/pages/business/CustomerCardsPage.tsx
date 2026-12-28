@@ -8,6 +8,8 @@ import { customerCards, type CustomerCardSources } from '../../lib/customerCards
 import { getEffectiveStatus } from '../../lib/businessStats'
 import { usePeopleDirectory, useWebsiteLinkSync } from '../../lib/usePeople'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
+import { useWebsiteTrialOutcomes } from '../../lib/useWebsiteTrialOutcomes'
+import { CourseTrialStatus } from './CourseTrialStatus'
 import { readAllPages } from '../../lib/supabasePages'
 import { PageHeader } from '../../components/page/PageHeader'
 import { FilterBar, FilterSearch, FilterSelect } from '../../components/page/FilterBar'
@@ -29,6 +31,8 @@ const indicatorStatusLabel = {
 export function CustomerCardsPage() {
   const directory = usePeopleDirectory()
   const website = useWebsitePurchases()
+  const { outcomes, error: outcomeError } = useWebsiteTrialOutcomes(website.asOf)
+  const byOrder = useMemo(() => new Map(website.trials.map(t => [t.order_id, t])), [website.trials])
   useWebsiteLinkSync(website.orders, website.trials, directory.links, directory.reload)
   const [data, setData] = useState<Purchases | null>(null)
   const [error, setError] = useState('')
@@ -87,7 +91,7 @@ export function CustomerCardsPage() {
   return <div className="flex flex-col gap-5">
     <PageHeader title="כרטיסי לקוח" count={loading || pageError ? undefined : cards.length}
       actions={<ActiveflowSyncControl onComplete={onSync} />} />
-    {website.error && <Alert><AlertDescription>{website.error}</AlertDescription></Alert>}
+    {(website.error || outcomeError) && <Alert><AlertDescription>{website.error || outcomeError}</AlertDescription></Alert>}
     <FilterBar active={filters} onClear={() => { setSearch(''); setProductFilter('') }}
       summary={filters && !loading ? `מוצגים ${rows.length} מתוך ${cards.length}` : undefined}>
       <FilterSearch value={search} onChange={setSearch} placeholder="חיפוש שם, טלפון או מייל" className="sm:w-80" />
@@ -97,7 +101,7 @@ export function CustomerCardsPage() {
       : loading ? <Skeleton className="h-48 w-full rounded-xl" />
       : !rows.length ? <EmptyState icon={Users} title={cards.length ? 'לא נמצאו לקוחות לפי הסינון' : 'אין כרטיסי לקוח'} />
       : <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {rows.map(({ person, products, crmStart }) => <li key={person.id} className="min-w-0">
+        {rows.map(({ person, products, crmStart, courseOrders }) => <li key={person.id} className="min-w-0">
           <Card className="h-full gap-3 p-4 shadow-xs">
             <div>
               <Link className="font-semibold hover:underline" to={'/business/people/' + person.id}>{person.full_name}</Link>
@@ -116,6 +120,14 @@ export function CustomerCardsPage() {
                 </Badge>
               </li>)}
             </ul>
+            {courseOrders.map(order => (
+              <div key={order.id} className="space-y-1 border-t pt-2">
+                {courseOrders.length > 1 && <p className="text-xs text-muted-foreground">
+                  {order.product_name} · הזמנה #{order.order_number}
+                </p>}
+                <CourseTrialStatus trial={byOrder.get(order.id)} outcomes={outcomes} />
+              </div>
+            ))}
           </Card>
         </li>)}
       </ul>}

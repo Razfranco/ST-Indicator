@@ -1,5 +1,17 @@
 import type { Lead, TrialOutcome } from '../types/business.types'
 import type { WebsiteOrder, WebsiteTrial } from './useWebsitePurchases'
+import type { TrialPhase } from './trialPhase'
+
+export function websiteTrialPhase(
+  trial: Pick<WebsiteTrial, 'redeemed_at' | 'expires_at'>,
+  outcome?: TrialOutcome,
+  now = Date.now(),
+): TrialPhase | null {
+  if (!trial.redeemed_at || !trial.expires_at) return null
+  const expiry = Date.parse(trial.expires_at)
+  if (!Number.isFinite(expiry)) return null
+  return now < expiry ? 'active' : outcome ?? 'expired'
+}
 
 /** Display canonical website records without copying them into the legacy leads table. */
 export function grantedTrialRows(orders: WebsiteOrder[], trials: WebsiteTrial[], outcomes: ReadonlyMap<string, TrialOutcome> = new Map()): Lead[] {
