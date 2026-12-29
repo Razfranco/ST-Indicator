@@ -5,7 +5,9 @@ import { useCustomerBillings } from '../../lib/useCustomerBillings'
 import { useExpenses } from '../../lib/useExpenses'
 import { useFixedExpenses } from '../../lib/useFixedExpenses'
 import { useWebsitePurchases } from '../../lib/useWebsitePurchases'
-import { addWebsiteIncome, websiteReceipts } from '../../lib/websiteCashflow'
+import { addWebsiteIncome, websiteReceipts, type WebsiteReceipt } from '../../lib/websiteCashflow'
+import { useWebsiteCashflowAmounts } from '../../lib/useWebsiteCashflowAmounts'
+import { WebsiteAmountPanel } from './WebsiteAmountPanel'
 import { computeYearCashflow, countFixedExpenseOccurrences, monthKeyOf } from '../../lib/businessStats'
 import { formatCompact, formatILS } from '../../lib/format'
 import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
@@ -28,7 +30,9 @@ export function CashflowPage() {
   const { billings, loading: loadingBillings, error: billingsError } = useCustomerBillings()
   const { expenses, loading: loadingExpenses, error: expensesError } = useExpenses()
   const { fixedExpenses, loading: loadingFixed, error: fixedError } = useFixedExpenses()
-  const { orders, loading: loadingWebsite, error: websiteError, refresh: refreshWebsite } = useWebsitePurchases()
+  const { orders, asOf, loading: loadingWebsite, error: websiteError, refresh: refreshWebsite } = useWebsitePurchases()
+  const adjustments = useWebsiteCashflowAmounts(asOf)
+  const [editingReceipt, setEditingReceipt] = useState<WebsiteReceipt | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const [editingBilling, setEditingBilling] = useState<CustomerBilling | null>(null)
 
@@ -38,7 +42,8 @@ export function CashflowPage() {
     return m >= 1 && m <= 12 ? m - 1 : now.getMonth()
   })
 
-  const loading = loadingBillings || loadingExpenses || loadingFixed || loadingWebsite
+  const loading = loadingBillings || loadingExpenses || loadingFixed || loadingWebsite ||
+    (!!asOf && !adjustments.amounts && !adjustments.error)
   const error = billingsError ?? expensesError ?? fixedError
 
   useEffect(() => {
@@ -55,7 +60,9 @@ export function CashflowPage() {
     return map
   }, [customers])
 
-  const receipts = useMemo(() => websiteReceipts(orders), [orders])
+  const receipts = useMemo(() => adjustments.amounts
+    ? websiteReceipts(orders, adjustments.amounts)
+    : [], [orders, adjustments.amounts])
   const months = useMemo(
     () => addWebsiteIncome(computeYearCashflow(billings, expenses, fixedExpenses, year), receipts),
     [billings, expenses, fixedExpenses, year, receipts],
@@ -132,6 +139,14 @@ export function CashflowPage() {
         </Alert>
       )}
 
+      {adjustments.error && (
+        <Alert variant="destructive">
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            {adjustments.error} {adjustments.amounts ? 'מוצגים הסכומים מהעדכון האחרון.' : 'רכישות האתר אינן כלולות בסכומים.'}
+            <Button variant="outline" size="sm" onClick={() => void adjustments.refresh()}>ניסיון נוסף</Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <KpiGrid>
         <KpiTile label={`הכנסות · ${selected.label}`} value={formatILS(selected.income, 2)} tone="positive" icon={<TrendingUp />} />
         <KpiTile label={`עלויות מסלול · ${selected.label}`} value={formatILS(-selected.planCost)} tone={selected.planCost ? 'negative' : 'neutral'} />
@@ -288,11 +303,11 @@ export function CashflowPage() {
         </p>
         {selectedReceipts.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">
-            {websiteError ? 'לא ניתן לאמת את רכישות האתר בחודש זה.' : 'אין רכישות אתר מאומתות בחודש זה.'}
+            {websiteError || adjustments.error ? 'לא ניתן לאמת את רכישות האתר בחודש זה.' : 'אין רכישות אתר מאומתות בחודש זה.'}
           </p>
         ) : (
           <div className="mb-4 overflow-x-auto rounded-lg border border-border">
-            <Table className="min-w-[760px]">
+            <Table className="min-w-[860px]">
               <TableHeader className="bg-muted/60">
                 <TableRow>
                   <TableHead>מועד תשלום</TableHead>
@@ -302,20 +317,36 @@ export function CashflowPage() {
                   <TableHead>סכום כולל מע״מ</TableHead>
                   <TableHead>ניכוי מע״מ (18%)</TableHead>
                   <TableHead>לתזרים ללא מע״מ</TableHead>
+                  <TableHead><span className="sr-only">פעולות</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {selectedReceipts.map(({ order, paidAt, grossCents, vatCents, netCents }) => (
-                  <TableRow key={order.id}>
-                    <TableCell>{paymentDate.format(paidAt)}</TableCell>
-                    <TableCell dir="ltr">#{order.order_number}</TableCell>
-                    <TableCell>{order.full_name}</TableCell>
-                    <TableCell>{order.product_name}</TableCell>
-                    <TableCell dir="ltr">{formatILS(grossCents / 100, 2)}</TableCell>
-                    <TableCell dir="ltr">{formatILS(-vatCents / 100, 2)}</TableCell>
-                    <TableCell dir="ltr">{formatILS(netCents / 100, 2)}</TableCell>
-                  </TableRow>
-                ))}
+                {selectedReceipts.map(receipt => {
+                  const { order, paidAt, grossCents, vatCents, netCents, adjusted } = receipt
+                  return (
+                    <TableRow key={order.id}>
+                      <TableCell>{paymentDate.format(paidAt)}</TableCell>
+                      <TableCell dir="ltr">#{order.order_number}</TableCell>
+                      <TableCell>{order.full_name}</TableCell>
+                      <TableCell>{order.product_name}</TableCell>
+                      <TableCell>
+                        <bdi>{formatILS(grossCents / 100, 2)}</bdi>
+                        {adjusted && <span className="block text-xs text-muted-foreground">
+                          באתר <bdi>{formatILS(order.amount, 2)}</bdi>
+                        </span>}
+                      </TableCell>
+                      <TableCell dir="ltr">{formatILS(-vatCents / 100, 2)}</TableCell>
+                      <TableCell dir="ltr">{formatILS(netCents / 100, 2)}</TableCell>
+                      <TableCell className="text-left">
+                        <Button variant="ghost" size="sm" disabled={!!websiteError || !!adjustments.error}
+                          aria-label={`עריכת סכום הזמנה ${order.order_number}`}
+                          onClick={() => setEditingReceipt(receipt)}>
+                          עריכה
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
               <TableFooter>
                 <TableRow>
@@ -323,11 +354,21 @@ export function CashflowPage() {
                   <TableCell dir="ltr">{formatILS(selected.websiteGross, 2)}</TableCell>
                   <TableCell dir="ltr">{formatILS(-selected.websiteVat, 2)}</TableCell>
                   <TableCell className="text-positive" dir="ltr">{formatILS(selected.websiteIncome, 2)}</TableCell>
+                  <TableCell />
                 </TableRow>
               </TableFooter>
             </Table>
           </div>
         )}
+
+        {editingReceipt && <WebsiteAmountPanel receipt={editingReceipt}
+          onSave={async (receipt, cents) => {
+            if (websiteError || adjustments.error || !receipts.some(r => r.order.id === receipt.order.id)) {
+              throw new Error('לא ניתן לאמת את הרכישה כרגע. יש לבדוק את מצב ההזמנה.')
+            }
+            await adjustments.save(receipt, cents)
+          }}
+          onClose={() => setEditingReceipt(null)} />}
 
         <h3 className="mt-2 mb-2 text-xs font-semibold tracking-wide text-muted-foreground">הוצאות קבועות</h3>
         {selectedFixedExpenses.length === 0 ? (

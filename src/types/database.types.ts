@@ -190,6 +190,12 @@ export type Database = {
         Update: Partial<SessionAttendance>
         Relationships: []
       }
+      website_cashflow_amounts: {
+        Row: { order_id: string; gross_cents: number }
+        Insert: { order_id: string; gross_cents: number }
+        Update: { gross_cents: number }
+        Relationships: []
+      }
       website_trial_outcomes: {
         Row: WebsiteTrialOutcome
         Insert: Omit<WebsiteTrialOutcome, 'updated_at'> & Partial<Pick<WebsiteTrialOutcome, 'updated_at'>>

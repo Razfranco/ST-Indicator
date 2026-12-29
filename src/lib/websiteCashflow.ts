@@ -1,7 +1,6 @@
 import type { YearMonthPoint } from './businessStats'
 import type { WebsiteOrder } from './useWebsitePurchases'
-
-const websiteVatPercent = 18
+import { removeVat } from './vat.ts'
 
 const israelMonth = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jerusalem',
@@ -13,12 +12,16 @@ export type WebsiteReceipt = {
   order: WebsiteOrder
   month: string
   paidAt: Date
+  adjusted: boolean
   grossCents: number
   netCents: number
   vatCents: number
 }
 
-export function websiteReceipts(orders: WebsiteOrder[]): WebsiteReceipt[] {
+export function websiteReceipts(
+  orders: WebsiteOrder[],
+  amounts?: ReadonlyMap<string, number>,
+): WebsiteReceipt[] {
   const receipts = new Map<string, WebsiteReceipt>()
   for (const order of orders) {
     if (order.status !== 'paid' && order.status !== 'fulfilled') continue
@@ -28,11 +31,10 @@ export function websiteReceipts(orders: WebsiteOrder[]): WebsiteReceipt[] {
     const parts = israelMonth.formatToParts(paidAt)
     const year = parts.find((part) => part.type === 'year')!.value
     const month = parts.find((part) => part.type === 'month')!.value
-    const grossCents = Math.round(order.amount * 100)
-    // Checkout prices include VAT, so extract it from the amount paid.
-    const netCents = Math.round(grossCents * 100 / (100 + websiteVatPercent))
+    const grossCents = amounts?.get(order.id) ?? Math.round(order.amount * 100)
+    const netCents = Math.round(removeVat(grossCents / 100).net * 100)
     receipts.set(order.id, {
-      order, month: year + '-' + month, paidAt,
+      order, month: year + '-' + month, paidAt, adjusted: amounts?.has(order.id) ?? false,
       grossCents, netCents, vatCents: grossCents - netCents,
     })
   }
